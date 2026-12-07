@@ -1,0 +1,900 @@
+[
+ {
+  "type": "abs",
+  "label": "Absolute Value",
+  "category": "transform",
+  "required": {
+   "columns": "list[str]"
+  },
+  "optional": {},
+  "in": [
+   "in"
+  ],
+  "out": [
+   "out"
+  ],
+  "progress": false
+ },
+ {
+  "type": "add_row_index",
+  "label": "Add Row Index",
+  "category": "transform",
+  "required": {},
+  "optional": {
+   "index_name": "str",
+   "offset": "int"
+  },
+  "in": [
+   "in"
+  ],
+  "out": [
+   "out"
+  ],
+  "progress": false
+ },
+ {
+  "type": "bin",
+  "label": "Bin Into Ranges",
+  "category": "transform",
+  "required": {
+   "column": "str",
+   "breaks": "list[float]"
+  },
+  "optional": {
+   "labels": "list[str]",
+   "output_column": "str"
+  },
+  "in": [
+   "in"
+  ],
+  "out": [
+   "out"
+  ],
+  "progress": false
+ },
+ {
+  "type": "cast",
+  "label": "Cast Column Type",
+  "category": "transform",
+  "required": {
+   "types": "dict"
+  },
+  "optional": {},
+  "in": [
+   "in"
+  ],
+  "out": [
+   "out"
+  ],
+  "progress": false
+ },
+ {
+  "type": "clip",
+  "label": "Clip Values",
+  "category": "transform",
+  "required": {
+   "columns": "list[str]"
+  },
+  "optional": {
+   "lower": "float",
+   "upper": "float"
+  },
+  "in": [
+   "in"
+  ],
+  "out": [
+   "out"
+  ],
+  "progress": false
+ },
+ {
+  "type": "cumulative_sum",
+  "label": "Cumulative Sum",
+  "category": "transform",
+  "required": {
+   "columns": "list[str]"
+  },
+  "optional": {
+   "reverse": "bool"
+  },
+  "in": [
+   "in"
+  ],
+  "out": [
+   "out"
+  ],
+  "progress": false
+ },
+ {
+  "type": "date_part",
+  "label": "Extract Date Part",
+  "category": "transform",
+  "required": {
+   "column": "str",
+   "part": "str"
+  },
+  "optional": {
+   "output_column": "str"
+  },
+  "in": [
+   "in"
+  ],
+  "out": [
+   "out"
+  ],
+  "progress": false
+ },
+ {
+  "type": "derive",
+  "label": "Derive Column",
+  "category": "transform",
+  "required": {
+   "expression": "str",
+   "column": "str"
+  },
+  "optional": {},
+  "in": [
+   "in"
+  ],
+  "out": [
+   "out"
+  ],
+  "progress": false
+ },
+ {
+  "type": "drop",
+  "label": "Drop Columns",
+  "category": "transform",
+  "required": {
+   "columns": "list[str]"
+  },
+  "optional": {},
+  "in": [
+   "in"
+  ],
+  "out": [
+   "out"
+  ],
+  "progress": false
+ },
+ {
+  "type": "drop_duplicates",
+  "label": "Drop Duplicate Rows",
+  "category": "transform",
+  "required": {},
+  "optional": {
+   "subset": "list[str]",
+   "keep": "str"
+  },
+  "in": [
+   "in"
+  ],
+  "out": [
+   "out"
+  ],
+  "progress": false
+ },
+ {
+  "type": "drop_nulls",
+  "label": "Drop Null Rows",
+  "category": "transform",
+  "required": {},
+  "optional": {
+   "columns": "list[str]"
+  },
+  "in": [
+   "in"
+  ],
+  "out": [
+   "out"
+  ],
+  "progress": false
+ },
+ {
+  "type": "explode",
+  "label": "Explode Columns",
+  "category": "transform",
+  "required": {
+   "columns": "list[str]"
+  },
+  "optional": {},
+  "in": [
+   "in"
+  ],
+  "out": [
+   "out"
+  ],
+  "progress": false
+ },
+ {
+  "type": "extract_regex",
+  "label": "Extract via Regex",
+  "category": "transform",
+  "required": {
+   "column": "str",
+   "pattern": "str"
+  },
+  "optional": {
+   "group": "int",
+   "output_column": "str"
+  },
+  "in": [
+   "in"
+  ],
+  "out": [
+   "out"
+  ],
+  "progress": false
+ },
+ {
+  "type": "fetch_arrow",
+  "label": "Fetch Arrow",
+  "category": "io",
+  "required": {
+   "path": "str"
+  },
+  "optional": {},
+  "in": [],
+  "out": [
+   "out"
+  ],
+  "progress": false
+ },
+ {
+  "type": "fetch_csv",
+  "label": "Fetch CSV",
+  "category": "io",
+  "required": {
+   "path": "str"
+  },
+  "optional": {
+   "separator": "str",
+   "has_header": "bool",
+   "encoding": "str"
+  },
+  "in": [],
+  "out": [
+   "out"
+  ],
+  "progress": false
+ },
+ {
+  "type": "fetch_internal",
+  "label": "Fetch (Internal)",
+  "category": "io",
+  "required": {
+   "key": "str"
+  },
+  "optional": {
+   "bucket": "str"
+  },
+  "in": [],
+  "out": [
+   "out"
+  ],
+  "progress": false
+ },
+ {
+  "type": "fetch_parquet",
+  "label": "Fetch Parquet",
+  "category": "io",
+  "required": {
+   "path": "str"
+  },
+  "optional": {
+   "columns": "list[str]",
+   "n_rows": "int"
+  },
+  "in": [],
+  "out": [
+   "out"
+  ],
+  "progress": false
+ },
+ {
+  "type": "fetch_postgres",
+  "label": "Fetch Postgres",
+  "category": "io",
+  "required": {
+   "dsn": "str",
+   "table": "str"
+  },
+  "optional": {
+   "query": "str",
+   "partition_on": "str",
+   "partition_num": "int"
+  },
+  "in": [],
+  "out": [
+   "out"
+  ],
+  "progress": false
+ },
+ {
+  "type": "fetch_s3",
+  "label": "Fetch S3",
+  "category": "io",
+  "required": {
+   "bucket": "str",
+   "key": "str"
+  },
+  "optional": {
+   "format": "str",
+   "region": "str",
+   "storage_options": "dict"
+  },
+  "in": [],
+  "out": [
+   "out"
+  ],
+  "progress": false
+ },
+ {
+  "type": "fill_backward",
+  "label": "Fill Missing (Backward)",
+  "category": "transform",
+  "required": {
+   "columns": "list[str]"
+  },
+  "optional": {},
+  "in": [
+   "in"
+  ],
+  "out": [
+   "out"
+  ],
+  "progress": false
+ },
+ {
+  "type": "fill_forward",
+  "label": "Fill Missing (Forward)",
+  "category": "transform",
+  "required": {
+   "columns": "list[str]"
+  },
+  "optional": {},
+  "in": [
+   "in"
+  ],
+  "out": [
+   "out"
+  ],
+  "progress": false
+ },
+ {
+  "type": "fill_mean",
+  "label": "Fill Missing (Mean)",
+  "category": "transform",
+  "required": {
+   "columns": "list[str]"
+  },
+  "optional": {},
+  "in": [
+   "in"
+  ],
+  "out": [
+   "out"
+  ],
+  "progress": false
+ },
+ {
+  "type": "fill_null",
+  "label": "Fill Missing (Value)",
+  "category": "transform",
+  "required": {
+   "columns": "list[str]",
+   "value": "object"
+  },
+  "optional": {},
+  "in": [
+   "in"
+  ],
+  "out": [
+   "out"
+  ],
+  "progress": false
+ },
+ {
+  "type": "filter",
+  "label": "Filter Rows",
+  "category": "transform",
+  "required": {
+   "expression": "str"
+  },
+  "optional": {},
+  "in": [
+   "in"
+  ],
+  "out": [
+   "out"
+  ],
+  "progress": false
+ },
+ {
+  "type": "group_by",
+  "label": "Group By",
+  "category": "transform",
+  "required": {
+   "by": "list[str]",
+   "aggregations": "dict"
+  },
+  "optional": {},
+  "in": [
+   "in"
+  ],
+  "out": [
+   "out"
+  ],
+  "progress": false
+ },
+ {
+  "type": "head",
+  "label": "Head Rows",
+  "category": "transform",
+  "required": {
+   "n": "int"
+  },
+  "optional": {},
+  "in": [
+   "in"
+  ],
+  "out": [
+   "out"
+  ],
+  "progress": false
+ },
+ {
+  "type": "join",
+  "label": "Join",
+  "category": "merge",
+  "required": {
+   "on": "list[str]"
+  },
+  "optional": {
+   "how": "str"
+  },
+  "in": [
+   "left",
+   "right"
+  ],
+  "out": [
+   "out"
+  ],
+  "progress": false
+ },
+ {
+  "type": "limit",
+  "label": "Limit Rows",
+  "category": "transform",
+  "required": {
+   "n": "int"
+  },
+  "optional": {},
+  "in": [
+   "in"
+  ],
+  "out": [
+   "out"
+  ],
+  "progress": false
+ },
+ {
+  "type": "log",
+  "label": "Log Transform",
+  "category": "transform",
+  "required": {
+   "columns": "list[str]"
+  },
+  "optional": {
+   "base": "float"
+  },
+  "in": [
+   "in"
+  ],
+  "out": [
+   "out"
+  ],
+  "progress": false
+ },
+ {
+  "type": "map_values",
+  "label": "Map Values",
+  "category": "transform",
+  "required": {
+   "column": "str",
+   "mapping": "dict"
+  },
+  "optional": {
+   "default": "object"
+  },
+  "in": [
+   "in"
+  ],
+  "out": [
+   "out"
+  ],
+  "progress": false
+ },
+ {
+  "type": "minmax_normalize",
+  "label": "Min-Max Normalize",
+  "category": "transform",
+  "required": {
+   "columns": "list[str]"
+  },
+  "optional": {},
+  "in": [
+   "in"
+  ],
+  "out": [
+   "out"
+  ],
+  "progress": false
+ },
+ {
+  "type": "parse_date",
+  "label": "Parse Date",
+  "category": "transform",
+  "required": {
+   "columns": "list[str]"
+  },
+  "optional": {
+   "format": "str"
+  },
+  "in": [
+   "in"
+  ],
+  "out": [
+   "out"
+  ],
+  "progress": false
+ },
+ {
+  "type": "power",
+  "label": "Power",
+  "category": "transform",
+  "required": {
+   "columns": "list[str]",
+   "exponent": "float"
+  },
+  "optional": {},
+  "in": [
+   "in"
+  ],
+  "out": [
+   "out"
+  ],
+  "progress": false
+ },
+ {
+  "type": "push_arrow",
+  "label": "Export Arrow",
+  "category": "io",
+  "required": {
+   "path": "str"
+  },
+  "optional": {
+   "chunk_rows": "int",
+   "progress_threshold_rows": "int"
+  },
+  "in": [
+   "in"
+  ],
+  "out": [],
+  "progress": true
+ },
+ {
+  "type": "push_csv",
+  "label": "Export CSV",
+  "category": "io",
+  "required": {
+   "path": "str"
+  },
+  "optional": {
+   "separator": "str",
+   "include_header": "bool",
+   "chunk_rows": "int",
+   "progress_threshold_rows": "int"
+  },
+  "in": [
+   "in"
+  ],
+  "out": [],
+  "progress": true
+ },
+ {
+  "type": "push_internal",
+  "label": "Export (Internal)",
+  "category": "io",
+  "required": {
+   "key": "str"
+  },
+  "optional": {
+   "bucket": "str",
+   "chunk_rows": "int",
+   "progress_threshold_rows": "int"
+  },
+  "in": [
+   "in"
+  ],
+  "out": [],
+  "progress": true
+ },
+ {
+  "type": "push_parquet",
+  "label": "Export Parquet",
+  "category": "io",
+  "required": {
+   "path": "str"
+  },
+  "optional": {
+   "chunk_rows": "int",
+   "progress_threshold_rows": "int"
+  },
+  "in": [
+   "in"
+  ],
+  "out": [],
+  "progress": true
+ },
+ {
+  "type": "push_postgres",
+  "label": "Export Postgres",
+  "category": "io",
+  "required": {
+   "dsn": "str",
+   "table": "str"
+  },
+  "optional": {
+   "if_table_exists": "str"
+  },
+  "in": [
+   "in"
+  ],
+  "out": [],
+  "progress": false
+ },
+ {
+  "type": "rank",
+  "label": "Rank",
+  "category": "transform",
+  "required": {
+   "columns": "list[str]"
+  },
+  "optional": {
+   "method": "str",
+   "descending": "bool"
+  },
+  "in": [
+   "in"
+  ],
+  "out": [
+   "out"
+  ],
+  "progress": false
+ },
+ {
+  "type": "rename",
+  "label": "Rename Columns",
+  "category": "transform",
+  "required": {
+   "mapping": "dict"
+  },
+  "optional": {},
+  "in": [
+   "in"
+  ],
+  "out": [
+   "out"
+  ],
+  "progress": false
+ },
+ {
+  "type": "round",
+  "label": "Round",
+  "category": "transform",
+  "required": {
+   "columns": "list[str]"
+  },
+  "optional": {
+   "decimals": "int"
+  },
+  "in": [
+   "in"
+  ],
+  "out": [
+   "out"
+  ],
+  "progress": false
+ },
+ {
+  "type": "select",
+  "label": "Select Columns",
+  "category": "transform",
+  "required": {
+   "columns": "list[str]"
+  },
+  "optional": {},
+  "in": [
+   "in"
+  ],
+  "out": [
+   "out"
+  ],
+  "progress": false
+ },
+ {
+  "type": "shift",
+  "label": "Shift (Lag/Lead)",
+  "category": "transform",
+  "required": {
+   "columns": "list[str]",
+   "n": "int"
+  },
+  "optional": {},
+  "in": [
+   "in"
+  ],
+  "out": [
+   "out"
+  ],
+  "progress": false
+ },
+ {
+  "type": "sort",
+  "label": "Sort Rows",
+  "category": "transform",
+  "required": {
+   "by": "list[str]"
+  },
+  "optional": {
+   "descending": "bool"
+  },
+  "in": [
+   "in"
+  ],
+  "out": [
+   "out"
+  ],
+  "progress": false
+ },
+ {
+  "type": "sqrt",
+  "label": "Square Root",
+  "category": "transform",
+  "required": {
+   "columns": "list[str]"
+  },
+  "optional": {},
+  "in": [
+   "in"
+  ],
+  "out": [
+   "out"
+  ],
+  "progress": false
+ },
+ {
+  "type": "str_case",
+  "label": "Change Text Case",
+  "category": "transform",
+  "required": {
+   "columns": "list[str]",
+   "case": "str"
+  },
+  "optional": {},
+  "in": [
+   "in"
+  ],
+  "out": [
+   "out"
+  ],
+  "progress": false
+ },
+ {
+  "type": "str_replace",
+  "label": "Replace Text",
+  "category": "transform",
+  "required": {
+   "columns": "list[str]",
+   "pattern": "str",
+   "value": "str"
+  },
+  "optional": {
+   "literal": "bool"
+  },
+  "in": [
+   "in"
+  ],
+  "out": [
+   "out"
+  ],
+  "progress": false
+ },
+ {
+  "type": "str_strip",
+  "label": "Strip Whitespace",
+  "category": "transform",
+  "required": {
+   "columns": "list[str]"
+  },
+  "optional": {
+   "characters": "str"
+  },
+  "in": [
+   "in"
+  ],
+  "out": [
+   "out"
+  ],
+  "progress": false
+ },
+ {
+  "type": "tail",
+  "label": "Tail Rows",
+  "category": "transform",
+  "required": {
+   "n": "int"
+  },
+  "optional": {},
+  "in": [
+   "in"
+  ],
+  "out": [
+   "out"
+  ],
+  "progress": false
+ },
+ {
+  "type": "union",
+  "label": "Union",
+  "category": "merge",
+  "required": {},
+  "optional": {
+   "how": "str"
+  },
+  "in": [
+   "in",
+   "in"
+  ],
+  "out": [
+   "out"
+  ],
+  "progress": false
+ },
+ {
+  "type": "unpivot",
+  "label": "Unpivot (Melt)",
+  "category": "transform",
+  "required": {},
+  "optional": {
+   "index": "list[str]",
+   "on": "list[str]",
+   "variable_name": "str",
+   "value_name": "str"
+  },
+  "in": [
+   "in"
+  ],
+  "out": [
+   "out"
+  ],
+  "progress": false
+ },
+ {
+  "type": "zscore_normalize",
+  "label": "Z-Score Normalize",
+  "category": "transform",
+  "required": {
+   "columns": "list[str]"
+  },
+  "optional": {},
+  "in": [
+   "in"
+  ],
+  "out": [
+   "out"
+  ],
+  "progress": false
+ }
+]
