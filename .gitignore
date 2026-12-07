@@ -55,6 +55,7 @@ Thumbs.db
 *.csv
 *.parquet
 *.json
+!/docs/assets/nodes.json
 *.xlsx
 !samples/**/*.json
 
