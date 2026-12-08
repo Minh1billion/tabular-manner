@@ -1,6 +1,8 @@
 import ast
 import operator
 
+import polars as pl
+
 class ExpressionCompiler:
     BIN_OPS = {
         ast.Add: operator.add,
@@ -38,22 +40,29 @@ class ExpressionCompiler:
         if isinstance(node, ast.BinOp):
             return self.BIN_OPS[type(node.op)](self._eval(node.left, names), self._eval(node.right, names))
         if isinstance(node, ast.UnaryOp):
-            return not self._eval(node.operand, names)
+            return self._eval_unary_op(node, names)
         if isinstance(node, ast.BoolOp):
             return self._eval_bool_op(node, names)
         if isinstance(node, ast.Compare):
             return self._eval_compare(node, names)
         raise ValueError(f"Unsupported expression syntax: {type(node).__name__}")
 
+    def _eval_unary_op(self, node: ast.UnaryOp, names: dict[str, object]) -> object:
+        operand = self._eval(node.operand, names)
+        if isinstance(node.op, ast.USub):
+            return -operand
+        if isinstance(node.op, ast.Not):
+            return ~operand if isinstance(operand, pl.Expr) else not operand
+        raise ValueError(f"Unsupported expression syntax: {type(node.op).__name__}")
+
     def _eval_bool_op(self, node: ast.BoolOp, names: dict[str, object]) -> object:
         is_and = isinstance(node.op, ast.And)
         result = self._eval(node.values[0], names)
         for value_node in node.values[1:]:
-            if is_and and not result:
+            if not isinstance(result, pl.Expr) and bool(result) != is_and:
                 return result
-            if not is_and and result:
-                return result
-            result = self._eval(value_node, names)
+            value = self._eval(value_node, names)
+            result = self._combine(result, value, is_and)
         return result
 
     def _eval_compare(self, node: ast.Compare, names: dict[str, object]) -> object:
@@ -62,6 +71,12 @@ class ExpressionCompiler:
         for op, comparator in zip(node.ops, node.comparators):
             right = self._eval(comparator, names)
             step = self.COMPARE_OPS[type(op)](left, right)
-            result = step if result is None else (result and step)
+            result = step if result is None else self._combine(result, step, is_and=True)
             left = right
         return result
+
+    @staticmethod
+    def _combine(left: object, right: object, is_and: bool) -> object:
+        if isinstance(left, pl.Expr) or isinstance(right, pl.Expr):
+            return left & right if is_and else left | right
+        return right if bool(left) == is_and else left
