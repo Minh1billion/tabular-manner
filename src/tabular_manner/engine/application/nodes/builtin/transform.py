@@ -196,6 +196,7 @@ class FillNull(Transform):
     category = "transform"
     param_meta = {"columns": pm.columns(), "value": pm.value_like("columns")}
     required = {"columns": (list, str), "value": object}
+    allow_empty = ("value",)
 
     def _apply(self, lf: pl.LazyFrame) -> pl.LazyFrame:
         return lf.with_columns(
@@ -400,6 +401,7 @@ class StrReplace(Transform):
     category = "transform"
     param_meta = {"columns": pm.columns("string")}
     required = {"columns": (list, str), "pattern": str, "value": str}
+    allow_empty = ("value",)
     optional = {"literal": (bool, False)}
 
     def _apply(self, lf: pl.LazyFrame) -> pl.LazyFrame:

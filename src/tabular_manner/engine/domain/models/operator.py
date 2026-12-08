@@ -15,6 +15,7 @@ class SchemaStrategy(str, Enum):
 class Operator(ABC):
     required: ClassVar[dict[str, TypeSpec]] = {}
     optional: ClassVar[dict[str, tuple[TypeSpec, Any]]] = {}
+    allow_empty: ClassVar[tuple[str, ...]] = ()
     context: ClassVar[tuple[str, ...]] = ()
     default_port: ClassVar[str] = "out"
     ports: ClassVar[tuple[str, ...] | None] = None
@@ -64,7 +65,7 @@ class Operator(ABC):
 
     def validate(self):
         for field_name, spec in self.required.items():
-            if field_name not in self.params or self.params[field_name] == "":
+            if field_name not in self.params or (self.params[field_name] == "" and field_name not in self.allow_empty):
                 raise ValueError(f"'{field_name}' is required")
             value = self.params[field_name]
             if not self._check_type(value, spec):
