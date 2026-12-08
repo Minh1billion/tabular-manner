@@ -267,19 +267,15 @@ const cell = (v) =>
   v === null
     ? '<span class="nul">null</span>'
     : esc(Array.isArray(v) ? JSON.stringify(v) : v);
-function tbl(t, ref, cap) {
-  const changed = (i, c) =>
-    ref &&
-    (!ref.cols.includes(c) ||
-      JSON.stringify(ref.rows.map((r) => r[ref.cols.indexOf(c)])) !==
-        JSON.stringify(t.rows.map((r) => r[i])));
-  const ch = t.cols.map((c, i) => changed(i, c));
-  return `<div class="tw">${cap ? `<div class="cap">${cap}</div>` : ""}<table class="dt"><tr>${t.cols.map((c, i) => `<th class="${ch[i] ? "chg" : ""}">${esc(c)}</th>`).join("")}</tr>${t.rows.map((r) => `<tr>${r.map((v, i) => `<td class="${ch[i] ? "chg" : ""}">${cell(v)}</td>`).join("")}</tr>`).join("")}</table></div>`;
+function tbl(t, marks, cap) {
+  const old = (v) => (v === null ? "" : ` title="was ${esc(JSON.stringify(v))}"`);
+  return `<div class="tw">${cap ? `<div class="cap">${cap}</div>` : ""}<table class="dt"><tr>${t.cols.map((c, i) => `<th class="${marks.head[i]}">${esc(c)}</th>`).join("")}</tr>${t.rows.map((r, y) => `<tr class="${marks.rows[y]}">${r.map((v, i) => `<td class="${marks.cells[y][i]}"${old(marks.old[y][i])}>${cell(v)}</td>`).join("")}</tr>`).join("")}</table></div>`;
 }
 function open(n) {
   const m = $("#m"),
     ex = n.example,
-    multi = ex && ex.in.length > 1;
+    multi = ex && ex.in.length > 1,
+    diff = ex && diffExample(n);
   const names =
     n.in.length === 2 && n.in[0] !== n.in[1] ? n.in : ["input 1", "input 2"];
   const params = [
@@ -298,8 +294,8 @@ function open(n) {
   m.innerHTML = `<div class="mh"><div><h3>${esc(n.label)}</h3><code>${n.type}</code></div><span class="badge" style="margin-top:4px">${n.category}</span><button class="x" aria-label="Close">×</button></div>
   <div class="mb"><p>${esc(n.desc)}</p>
   <div><h4>Parameters</h4>${params.length ? `<table>${params.map(([k, t, b]) => `<tr><td>${k}</td><td><code>${esc(t)}</code></td><td>${b}</td></tr>`).join("")}</table>` : '<p style="color:var(--muted)">No parameters.</p>'}</div>
-  <div><h4>Usage</h4><pre>${hl(spec, "json")}</pre></div>
-  ${ex ? `<div><h4>Example</h4><div class="data"><div class="ins">${ex.in.map((t, i) => tbl(t, null, multi ? names[i] : "input")).join("")}</div>${arrow}${tbl(ex.out, ex.in[0], "output")}</div></div>` : `<div><h4>Data</h4><p style="color:var(--slate)">${n.type.startsWith("fetch") ? "Starts a pipeline: no input, one output." : "Ends a pipeline: one input, writes data out."}</p></div>`}</div>`;
+  <div><h4>Usage</h4><pre>${hl(spec, "json", ex ? [...ex.in.flatMap((t) => t.cols), ...ex.out.cols] : [])}</pre></div>
+  ${ex ? `<div><h4>Example</h4><div class="data"><div class="ins">${ex.in.map((t, i) => tbl(t, diff.ins[i], multi ? names[i] : "input")).join("")}</div>${arrow}${tbl(ex.out, diff.out, "output")}</div><div class="legend">${diff.legend.map(([c, t]) => `<span><i class="${c}"></i>${t}</span>`).join("")}</div></div>` : `<div><h4>Data</h4><p style="color:var(--slate)">${n.type.startsWith("fetch") ? "Starts a pipeline: no input, one output." : "Ends a pipeline: one input, writes data out."}</p></div>`}</div>`;
   m.querySelector(".x").onclick = () => m.close();
   m.showModal();
   m.scrollTop = 0;
@@ -386,15 +382,42 @@ const RX = {
     (m) => (m[1] ? ["tf", m[1]] : ["tb", m[2]]),
   ],
 };
-function hl(code, lang) {
+const EXPR = /(?<=col\(')(\w+)(?=')|(?<=df\.)(\w+)|\b(and|or|not)\b|\b(\d+(?:\.\d+)?)\b|([A-Za-z_]\w*)(?=\()|\b(pl|df)\b|([-+*/%<>=!]+)/g;
+const EXPR_CLASSES = ["tcol", "tcol", "tb", "tn", "tf", "tnode", "top"];
+function hlExpr(code) {
+  let out = "",
+    last = 0;
+  for (const m of code.matchAll(EXPR)) {
+    const cls = EXPR_CLASSES[m.slice(1).findIndex((g) => g !== undefined)];
+    out += `<span class="ts">${esc(code.slice(last, m.index))}</span><span class="${cls}">${esc(m[0])}</span>`;
+    last = m.index + m[0].length;
+  }
+  return out + `<span class="ts">${esc(code.slice(last))}</span>`;
+}
+
+function hl(code, lang, cols = []) {
   const [re, pick] = RX[lang];
   let out = "",
     last = 0,
     m;
+  let key = "";
   re.lastIndex = 0;
   while ((m = re.exec(code))) {
     out += esc(code.slice(last, m.index));
-    const t = pick(m);
+    let t = pick(m);
+    if (t[0] === "tk") {
+      key = t[1];
+      if (cols.includes(key.slice(1, -1))) t[0] = "tcol";
+    } else if (t[0] === "ts") {
+      const text = t[1].slice(1, -1);
+      if (key === '"expression"') {
+        out += hlExpr(t[1]);
+        last = m.index + m[0].length;
+        continue;
+      }
+      if (key === '"type"') t = ["tnode", t[1]];
+      else if (cols.includes(text)) t = ["tcol", t[1]];
+    }
     for (let i = 0; i < t.length; i += 2)
       out += `<span class="${t[i]}">${esc(t[i + 1])}</span>`;
     last = m.index + m[0].length;
