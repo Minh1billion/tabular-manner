@@ -46,7 +46,7 @@ class Operator(ABC):
 
     @property
     def type(self) -> str:
-        return self.__class__.__name__.lower()
+        return self.registry_key or self.__class__.__name__.lower()
 
     @staticmethod
     def _check_type(value: Any, spec: TypeSpec) -> bool:
