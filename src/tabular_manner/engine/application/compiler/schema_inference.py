@@ -13,7 +13,7 @@ class SchemaInferenceError(RuntimeError):
 class SchemaInference:
     def infer(self, graph: Graph) -> dict[str, Schema]:
         schemas: dict[str, Schema] = {}
-        pending: dict[str, dict[str, Schema]] = {}
+        pending: dict[str, dict[str, list[Schema]]] = {}
         frontier: deque[tuple[str, str, Schema | None]] = deque(
             (entry_id, Graph.ENTRY_SOURCE, None) for entry_id in graph.entry_ids
         )
@@ -28,13 +28,13 @@ class SchemaInference:
                     schema = operator.infer_schema() if incoming_schema is None else operator.infer_schema(incoming_schema)
                 else:
                     bucket = pending.setdefault(node_id, {})
-                    bucket[source_id] = incoming_schema
-                    if len(bucket) < node.in_degree:
+                    bucket.setdefault(source_id, []).append(incoming_schema)
+                    if sum(map(len, bucket.values())) < node.in_degree:
                         continue
                     if operator.in_ports is not None:
-                        ordered = [bucket[node.in_slot_map[slot]] for slot in operator.in_ports]
+                        ordered = [bucket[node.in_slot_map[slot]][0] for slot in operator.in_ports]
                     else:
-                        ordered = [bucket[key] for key in sorted(bucket)]
+                        ordered = [item for key in sorted(bucket) for item in bucket[key]]
                     del pending[node_id]
                     schema = operator.infer_schema_many(ordered)
             except SchemaInferenceError:

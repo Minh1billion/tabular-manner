@@ -32,7 +32,7 @@ class Node:
         self.in_degree = in_degree
         self.out_ports: dict[str, list[str]] = {}
         self.in_slot_map: dict[str, str] = {}
-        self._pending: dict[str, dict[str, Plan]] = {}
+        self._pending: dict[str, dict[str, list[Plan]]] = {}
         self._pending_lock = threading.Lock()
 
     def forward_streaming(self, source_id: str, plan: Plan) -> Iterator[dict]:
@@ -61,14 +61,14 @@ class Node:
 
         with self._pending_lock:
             bucket = self._pending.setdefault(execution_id, {})
-            bucket[source_id] = plan
-            if len(bucket) < self.in_degree:
+            bucket.setdefault(source_id, []).append(plan)
+            if sum(map(len, bucket.values())) < self.in_degree:
                 return
 
             if self.operator.in_ports is not None:
-                ordered_plans = [bucket[self.in_slot_map[slot]] for slot in self.operator.in_ports]
+                ordered_plans = [bucket[self.in_slot_map[slot]][0] for slot in self.operator.in_ports]
             else:
-                ordered_plans = [bucket[key] for key in sorted(bucket)]
+                ordered_plans = [item for key in sorted(bucket) for item in bucket[key]]
             del self._pending[execution_id]
 
         result_plan, port = self.operator.forward_many(ordered_plans)
