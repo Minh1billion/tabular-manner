@@ -172,7 +172,7 @@ class Validator:
         for n in spec["nodes"]:
             operator_cls = self.registry.get(n["type"])
             try:
-                operators[n["id"]] = operator_cls(name=n.get("name"), sandbox=self.sandbox, **n["params"])
+                operators[n["id"]] = operator_cls(name=n.get("name"), sandbox=self.sandbox, **n.get("params", {}))
             except (ValueError, TypeError) as exc:
                 errors[n["id"]] = f"Invalid params for node '{n['id']}': {exc}"
 
