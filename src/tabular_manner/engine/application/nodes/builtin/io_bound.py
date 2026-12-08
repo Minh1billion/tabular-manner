@@ -117,6 +117,14 @@ class FetchS3(SourceIO):
     category = "io"
     required = {"bucket": str, "key": str}
     optional = {**SourceIO.optional, "format": (str, "parquet"), "region": (str, None), "storage_options": (dict, None)}
+    param_meta = {**SourceIO.param_meta, "format": pm.enum(("csv", "parquet", "arrow", "json"))}
+
+    _SCANNERS = {"csv": "scan_csv", "parquet": "scan_parquet", "arrow": "scan_ipc", "json": "scan_ndjson"}
+
+    def validate(self):
+        super().validate()
+        if self.format not in self._SCANNERS:
+            raise ValueError(f"'format' must be one of {sorted(self._SCANNERS)}")
 
     def _stream(self) -> pl.LazyFrame:
         uri = f"s3://{self.bucket}/{self.key}"
@@ -124,9 +132,7 @@ class FetchS3(SourceIO):
         if self.region:
             storage_options.setdefault("region", self.region)
 
-        if self.format == "csv":
-            return pl.scan_csv(uri, storage_options=storage_options)
-        return pl.scan_parquet(uri, storage_options=storage_options)
+        return getattr(pl, self._SCANNERS[self.format])(uri, storage_options=storage_options)
 
 @NodeRegistry.register("fetch_postgres")
 class FetchPostgres(SourceIO):
