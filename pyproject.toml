@@ -12,6 +12,9 @@ dependencies = [
     "pyarrow",
 ]
 
+[project.optional-dependencies]
+postgres = ["connectorx", "pandas", "sqlalchemy", "psycopg[binary]", "psycopg2-binary"]
+
 [project.urls]
 Repository = "https://github.com/Minh1billion/tabular-manner"
 

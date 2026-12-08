@@ -46,10 +46,10 @@ Requires Python 3.10 or newer.
 pip install tabular-manner
 ```
 
-PostgreSQL nodes need extra drivers:
+PostgreSQL nodes need the `postgres` extra:
 
 ```bash
-pip install connectorx pandas sqlalchemy "psycopg[binary]" psycopg2-binary
+pip install "tabular-manner[postgres]"
 ```
 
 ## Quick Start
