@@ -100,7 +100,7 @@ class LocalResourceStorageRepository(ResourceStorageRepository):
         target_dir = self._resolve_bucket_dir(bucket)
         if not target_dir.exists():
             return []
-        return sorted(p.name for p in target_dir.iterdir() if p.is_file())
+        return sorted(p.relative_to(target_dir).as_posix() for p in target_dir.rglob("*") if p.is_file())
 
     def delete(self, key: str, bucket: str | None = None) -> None:
         path = self._resolve_object_path(key, bucket)
