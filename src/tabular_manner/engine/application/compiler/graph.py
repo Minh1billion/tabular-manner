@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 from ...domain.models.operator import Operator
 from ...domain.models.plan import Plan
+from ..runtime.progress import LINEAGE_META_KEY, TRACKER_META_KEY
 from .fan_in import collect_fan_in
 
 
@@ -27,6 +28,17 @@ class TraversalStep:
         return not self.next_ids
 
 
+def _track(node_id: str, sources: list[Plan], result: Plan) -> Plan:
+    if len(sources) == 1 and result.handle is sources[0].handle:
+        return result
+    upstream = (node for source in sources for node in source.meta.get(LINEAGE_META_KEY, ()))
+    lineage = (*dict.fromkeys(upstream), node_id)
+    tracker = result.meta.get(TRACKER_META_KEY)
+    if tracker is not None:
+        result = result.with_handle(tracker.tap(result.handle, node_id))
+    return result.with_meta(**{LINEAGE_META_KEY: lineage})
+
+
 class Node:
     DEFAULT_EXECUTION_SCOPE = "__no_execution_id__"
 
@@ -43,6 +55,7 @@ class Node:
         if not self.operator.fan_in:
             if not self.operator.supports_progress:
                 result_plan, port = self.operator.forward(plan)
+                result_plan = _track(self.id, [plan], result_plan)
                 yield {"kind": "result", "plan": result_plan, "next_ids": self.out_ports.get(port, [])}
                 return
 
@@ -73,6 +86,7 @@ class Node:
             del self._pending[execution_id]
 
         result_plan, port = self.operator.forward_many(ordered_plans)
+        result_plan = _track(self.id, ordered_plans, result_plan)
         yield {"kind": "result", "plan": result_plan, "next_ids": self.out_ports.get(port, [])}
 
 
@@ -91,7 +105,7 @@ class Graph:
         self,
         initial_plan: Plan,
         max_steps: int | None = None,
-    ) -> Iterator[tuple[str, str, TraversalStep | None]]:
+    ) -> Iterator[tuple[str, str, TraversalStep | Plan | dict | None]]:
         limit = max_steps if max_steps is not None else self._default_max_steps()
         frontier: deque[tuple[str, str, Plan]] = deque(
             (entry_id, self.ENTRY_SOURCE, initial_plan) for entry_id in self.entry_ids
@@ -106,7 +120,7 @@ class Graph:
                 )
 
             node_id, source_id, current_plan = frontier.popleft()
-            yield ("started", node_id, None)
+            yield ("started", node_id, current_plan)
 
             node = self.nodes[node_id]
             result: tuple[Plan, list[str]] | None = None

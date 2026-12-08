@@ -14,6 +14,7 @@ from ...io.defaults import (
     PROGRESS_THRESHOLD_ROWS,
     SCANNERS,
 )
+from ...runtime.progress import TRACKER_META_KEY
 from ..registry import NodeRegistry
 
 
@@ -38,18 +39,32 @@ class SourceIO(Operator):
 
 
 class SinkIO(Operator):
+    is_sink = True
+
     def _persist(self, lf: pl.LazyFrame) -> None:
         raise NotImplementedError("Not implemented yet.")
 
-    def _persist_streaming(self, lf: pl.LazyFrame) -> Iterator[dict[str, Any]]:
+    def _persist_streaming(self, lf: pl.LazyFrame, **totals: Any) -> Iterator[dict[str, Any]]:
         raise NotImplementedError(f"'{self.type}' does not declare supports_progress=True")
+
+    @staticmethod
+    def _known_totals(plan: Plan) -> dict[str, Any]:
+        tracker = plan.meta.get(TRACKER_META_KEY)
+        if tracker is None:
+            return {}
+        try:
+            with tracker.paused():
+                total = plan.handle.select(pl.len()).collect().item()
+        except Exception:
+            total = None
+        return {"total": total, "estimate_total": False}
 
     def forward(self, plan: Plan) -> tuple[Plan, str]:
         self._persist(plan.handle)
         return plan, self.default_port
 
     def forward_streaming(self, plan: Plan) -> Iterator[dict[str, Any]]:
-        sub = self._persist_streaming(plan.handle)
+        sub = self._persist_streaming(plan.handle, **self._known_totals(plan))
         try:
             for progress in sub:
                 yield {"kind": "progress", **progress}
@@ -198,13 +213,14 @@ class PushInternal(SinkIO):
     def _persist(self, lf: pl.LazyFrame) -> None:
         self.resource_storage.save(self.key, lf, bucket=self.bucket)
 
-    def _persist_streaming(self, lf: pl.LazyFrame):
+    def _persist_streaming(self, lf: pl.LazyFrame, **totals: Any):
         return self.resource_storage.save_streaming(
             self.key,
             lf,
             bucket=self.bucket,
             chunk_size=self.chunk_rows,
             progress_threshold_rows=self.progress_threshold_rows,
+            **totals,
         )
 
 
@@ -232,12 +248,12 @@ class PushCsv(SinkIO):
             include_header=self.include_header,
         )
 
-    def _persist_streaming(self, lf: pl.LazyFrame):
+    def _persist_streaming(self, lf: pl.LazyFrame, **totals: Any):
         adapter = self.writer_factory.create(
             "file", path=self.path, format="csv", separator=self.separator, include_header=self.include_header
         )
         return adapter.execute_streaming(
-            lf, chunk_size=self.chunk_rows, progress_threshold_rows=self.progress_threshold_rows
+            lf, chunk_size=self.chunk_rows, progress_threshold_rows=self.progress_threshold_rows, **totals
         )
 
 
@@ -253,10 +269,10 @@ class PushParquet(SinkIO):
     def _persist(self, lf: pl.LazyFrame) -> None:
         self.writer_factory.write("file", lf, path=self.path, format="parquet")
 
-    def _persist_streaming(self, lf: pl.LazyFrame):
+    def _persist_streaming(self, lf: pl.LazyFrame, **totals: Any):
         adapter = self.writer_factory.create("file", path=self.path, format="parquet")
         return adapter.execute_streaming(
-            lf, chunk_size=self.chunk_rows, progress_threshold_rows=self.progress_threshold_rows
+            lf, chunk_size=self.chunk_rows, progress_threshold_rows=self.progress_threshold_rows, **totals
         )
 
 
@@ -272,10 +288,10 @@ class PushArrow(SinkIO):
     def _persist(self, lf: pl.LazyFrame) -> None:
         self.writer_factory.write("file", lf, path=self.path, format="arrow")
 
-    def _persist_streaming(self, lf: pl.LazyFrame):
+    def _persist_streaming(self, lf: pl.LazyFrame, **totals: Any):
         adapter = self.writer_factory.create("file", path=self.path, format="arrow")
         return adapter.execute_streaming(
-            lf, chunk_size=self.chunk_rows, progress_threshold_rows=self.progress_threshold_rows
+            lf, chunk_size=self.chunk_rows, progress_threshold_rows=self.progress_threshold_rows, **totals
         )
 
 
