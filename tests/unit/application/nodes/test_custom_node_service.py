@@ -5,21 +5,26 @@ from tabular_manner.engine.application.nodes.registry import NodeRegistryProvide
 from tabular_manner.engine.application.runtime.sandbox import Sandbox
 from tabular_manner.engine.infrastructure.node_library.local_node_library_repository import LocalNodeLibraryRepository
 
+
 @pytest.fixture
 def repository(tmp_path):
     return LocalNodeLibraryRepository(root=str(tmp_path / ".node_library"))
+
 
 @pytest.fixture
 def registry_provider():
     return NodeRegistryProvider()
 
+
 @pytest.fixture
 def registry(registry_provider):
     return registry_provider.get()
 
+
 @pytest.fixture
 def service(repository, registry_provider):
     return LibraryService(repository=repository, registry_provider=registry_provider, sandbox=Sandbox())
+
 
 class TestRegisterTransformValidation:
     def test_rejects_empty_expression(self, service):
@@ -41,6 +46,7 @@ class TestRegisterTransformValidation:
         with pytest.raises(ValueError, match="already registered"):
             service.register_transform(name="dup", expression="value * 2")
 
+
 class TestPersistAndRegisterRollback:
     def test_deletes_persisted_definition_when_registration_fails(self, repository, tmp_path):
         class _ExplodingRegistry:
@@ -54,12 +60,15 @@ class TestPersistAndRegisterRollback:
             def get(self, bucket=None):
                 return _ExplodingRegistry()
 
-        service = LibraryService(repository=repository, registry_provider=_ExplodingRegistryProvider(), sandbox=Sandbox())
+        service = LibraryService(
+            repository=repository, registry_provider=_ExplodingRegistryProvider(), sandbox=Sandbox()
+        )
 
         with pytest.raises(RuntimeError, match="boom"):
             service.register_transform(name="doomed", expression="value * 2")
 
         assert not (tmp_path / ".node_library" / "doomed.json").exists()
+
 
 class TestLoadPersistedSkipsAlreadyRegistered:
     def test_skips_names_already_in_registry(self, repository, registry_provider, registry):
@@ -78,6 +87,7 @@ class TestLoadPersistedSkipsAlreadyRegistered:
 
         assert calls == []
         assert "double" in registry.keys()
+
 
 class TestDescribeOperator:
     def test_describes_builtin_operator(self, service, registry):
@@ -107,6 +117,7 @@ class TestDescribeOperator:
 
         assert description["type"] == "double"
         assert description["required"] == {"columns": "list[str]"}
+
 
 class TestDescribeNodes:
     def test_includes_builtin_and_custom(self, service):

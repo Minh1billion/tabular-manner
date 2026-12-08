@@ -3,6 +3,7 @@ from typing import Any
 
 import polars as pl
 
+
 @dataclass(frozen=True)
 class Plan:
     handle: pl.LazyFrame

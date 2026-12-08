@@ -1,18 +1,20 @@
-from typing import Any, Iterator
+from abc import ABC, abstractmethod
+from collections.abc import Iterator
+from typing import Any
 
 import polars as pl
 
-from abc import ABC, abstractmethod
+from ..io.defaults import CHUNK_ROWS, PROGRESS_THRESHOLD_ROWS
+
 
 class WriterAdapter(ABC):
     @abstractmethod
-    def execute(self, lf: pl.LazyFrame) -> None:
-        ...
+    def execute(self, lf: pl.LazyFrame) -> None: ...
 
     def execute_streaming(
         self,
         lf: pl.LazyFrame,
-        chunk_size: int = 100_000,
-        progress_threshold_rows: int | None = 500_000,
+        chunk_size: int = CHUNK_ROWS,
+        progress_threshold_rows: int | None = PROGRESS_THRESHOLD_ROWS,
     ) -> Iterator[dict[str, Any]] | None:
         return None

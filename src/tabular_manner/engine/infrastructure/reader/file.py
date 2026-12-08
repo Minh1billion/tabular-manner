@@ -1,9 +1,11 @@
 import polars as pl
 
+from ...application.io.defaults import FILE_FORMATS
 from ...application.ports.reader_adapter import ReaderAdapter
 
+
 class FileReaderAdapter(ReaderAdapter):
-    _SUPPORTED_FORMATS = ("csv", "parquet", "arrow", "json")
+    _SUPPORTED_FORMATS = FILE_FORMATS
 
     def __init__(
         self,
@@ -16,10 +18,7 @@ class FileReaderAdapter(ReaderAdapter):
         n_rows: int | None = None,
     ):
         if format not in self._SUPPORTED_FORMATS:
-            raise ValueError(
-                f"Unsupported file format '{format}'. "
-                f"Expected one of {self._SUPPORTED_FORMATS}."
-            )
+            raise ValueError(f"Unsupported file format '{format}'. Expected one of {self._SUPPORTED_FORMATS}.")
 
         self.path = path
         self.format = format

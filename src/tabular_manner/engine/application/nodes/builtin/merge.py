@@ -1,10 +1,11 @@
 import polars as pl
 
 from ....domain.models import param_meta as pm
-from ....domain.models.plan import Plan
 from ....domain.models.operator import Operator
+from ....domain.models.plan import Plan
 from ....domain.models.schema import Schema
 from ..registry import NodeRegistry
+
 
 class Merge(Operator):
     fan_in = True
@@ -29,6 +30,7 @@ class Merge(Operator):
         combined = self._combine([s.to_polars() for s in input_schemas])
         return Schema.from_polars(combined.collect_schema())
 
+
 @NodeRegistry.register("union")
 class Union(Merge):
     label = "Union"
@@ -38,6 +40,7 @@ class Union(Merge):
 
     def _combine(self, lfs: list[pl.LazyFrame]) -> pl.LazyFrame:
         return pl.concat(lfs, how=self.how)
+
 
 @NodeRegistry.register("join")
 class Join(Merge):

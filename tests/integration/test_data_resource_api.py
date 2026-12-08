@@ -1,12 +1,15 @@
-import polars as pl
-import pytest
 from pathlib import Path
 
+import polars as pl
+import pytest
+
 from tabular_manner.engine import build_engine
+
 
 @pytest.fixture
 def engine(tmp_path):
     return build_engine(storage_root=str(tmp_path / ".resource_storage"))
+
 
 def _completed(events: list[dict]) -> dict:
     failed = [e for e in events if e["event"] == "failed"]
@@ -15,21 +18,28 @@ def _completed(events: list[dict]) -> dict:
     assert completed, "expected a 'completed' event"
     return completed[0]["data"]
 
+
 def _failed(events: list[dict]) -> dict:
     failed = [e for e in events if e["event"] == "failed"]
     assert failed, "expected a 'failed' event"
     return failed[0]
+
 
 def _csv_source(tmp_path, name="source.csv") -> dict:
     path = tmp_path / name
     path.write_text("a,b\n1,2\n3,4\n")
     return {"path": str(path)}
 
+
 class TestImportSource:
     def test_imports_csv_into_storage(self, engine, tmp_path):
-        events = list(engine.data_resource.import_source(
-            key="raw", source_kind="file", source_params={"path": str(_source_path(tmp_path)), "format": "csv"},
-        ))
+        events = list(
+            engine.data_resource.import_source(
+                key="raw",
+                source_kind="file",
+                source_params={"path": str(_source_path(tmp_path)), "format": "csv"},
+            )
+        )
         data = _completed(events)
 
         assert data["key"] == "raw"
@@ -37,9 +47,13 @@ class TestImportSource:
         assert data["columns"] == ["a", "b"]
 
     def test_rejects_empty_key(self, engine, tmp_path):
-        events = list(engine.data_resource.import_source(
-            key="   ", source_kind="file", source_params={"path": str(_source_path(tmp_path)), "format": "csv"},
-        ))
+        events = list(
+            engine.data_resource.import_source(
+                key="   ",
+                source_kind="file",
+                source_params={"path": str(_source_path(tmp_path)), "format": "csv"},
+            )
+        )
         error = _failed(events)
         assert "must not be empty" in error["error"]
 
@@ -55,9 +69,14 @@ class TestImportSource:
         params = {"path": str(_source_path(tmp_path)), "format": "csv"}
         list(engine.data_resource.import_source(key="raw", source_kind="file", source_params=params))
 
-        events = list(engine.data_resource.import_source(
-            key="raw", source_kind="file", source_params=params, overwrite=True,
-        ))
+        events = list(
+            engine.data_resource.import_source(
+                key="raw",
+                source_kind="file",
+                source_params=params,
+                overwrite=True,
+            )
+        )
         _completed(events)
 
     def test_rejects_source_with_no_columns(self, engine):
@@ -67,14 +86,17 @@ class TestImportSource:
         error = _failed(events)
         assert "produced no columns" in error["error"]
 
+
 class _EmptyReaderAdapter:
     def execute(self) -> pl.LazyFrame:
         return pl.LazyFrame()
+
 
 def _source_path(tmp_path) -> Path:
     path = tmp_path / "source.csv"
     path.write_text("a,b\n1,2\n3,4\n")
     return path
+
 
 class TestList:
     def test_lists_saved_keys(self, engine):
@@ -108,6 +130,7 @@ class TestList:
         events = list(engine.data_resource.list(bucket="../escape"))
         error = _failed(events)
         assert "Invalid bucket name" in error["error"]
+
 
 class TestGet:
     def test_returns_rows_and_schema(self, engine):
@@ -146,6 +169,7 @@ class TestGet:
 
         assert data["rows"] == [{"a": 2}, {"a": 3}]
 
+
 class TestExists:
     def test_true_when_present(self, engine):
         engine.data_resource._resource_storage.save("raw", pl.DataFrame({"a": [1]}).lazy())
@@ -153,6 +177,7 @@ class TestExists:
 
     def test_false_when_absent(self, engine):
         assert engine.data_resource.exists("ghost") is False
+
 
 class TestExport:
     def test_exports_to_csv(self, engine, tmp_path):
@@ -184,6 +209,7 @@ class TestExport:
         events = list(engine.data_resource.export("raw", "file", {"path": str(tmp_path / "out.xml")}, format="xml"))
         error = _failed(events)
         assert "Unsupported file format" in error["error"]
+
 
 class TestDelete:
     def test_deletes_existing_resource(self, engine):

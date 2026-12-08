@@ -3,14 +3,15 @@ from dataclasses import dataclass
 from .api.data_resource import DataResource
 from .api.execution import Execution
 from .api.node_library import NodeLibrary
+from .application.io.reader_factory import ReaderFactory
+from .application.io.resource_storage import ResourceStorage
+from .application.io.writer_factory import WriterFactory
 from .application.nodes.custom_node_service import LibraryService
 from .application.nodes.registry import NodeRegistryProvider
-from .application.io.reader_factory import ReaderFactory
-from .application.io.writer_factory import WriterFactory
-from .application.io.resource_storage import ResourceStorage
-from .application.storage.object_storage import ObjectStorage
-from .application.runtime.sandbox import Sandbox
 from .application.runtime.context_manager import ContextManager
+from .application.runtime.sandbox import Sandbox
+from .application.storage.object_storage import ObjectStorage
+
 
 @dataclass(frozen=True)
 class Engine:
@@ -21,6 +22,7 @@ class Engine:
     object_storage: ObjectStorage
     registry_provider: NodeRegistryProvider
     sandbox: Sandbox
+
 
 def build_engine(
     object_storage: ObjectStorage | None = None,
@@ -50,7 +52,9 @@ def build_engine(
     context_manager.register("reader_factory", reader_factory)
     context_manager.register("writer_factory", writer_factory)
 
-    data_resource = DataResource(resource_storage=resource_storage, reader_factory=reader_factory, writer_factory=writer_factory)
+    data_resource = DataResource(
+        resource_storage=resource_storage, reader_factory=reader_factory, writer_factory=writer_factory
+    )
     execution = Execution(
         context_manager=context_manager,
         registry_provider=registry_provider,

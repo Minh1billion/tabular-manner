@@ -3,12 +3,15 @@ import pytest
 from tabular_manner.engine.application.nodes.registry import NodeRegistry
 from tabular_manner.engine.domain.models.operator import Operator
 
+
 class _Dummy(Operator):
     pass
+
 
 @pytest.fixture
 def registry():
     return NodeRegistry()
+
 
 class TestBuiltinKeys:
     def test_select_is_registered_as_builtin(self, registry):
@@ -25,6 +28,7 @@ class TestBuiltinKeys:
     def test_register_duplicate_builtin_key_raises(self, registry):
         with pytest.raises(ValueError, match="already registered"):
             NodeRegistry.register("select")(_Dummy)
+
 
 class TestDynamicRegistration:
     def test_register_dynamic_adds_key(self, registry):

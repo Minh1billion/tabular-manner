@@ -2,6 +2,7 @@ import threading
 
 from ...domain.models.operator import Operator
 
+
 class NodeRegistry:
     _builtin_registry: dict[str, type[Operator]] = {}
 
@@ -17,6 +18,7 @@ class NodeRegistry:
             operator_cls.registry_key = key
             cls._builtin_registry[key] = operator_cls
             return operator_cls
+
         return wrapper
 
     def register_dynamic(self, key: str, operator_cls: type[Operator]) -> None:
@@ -49,10 +51,13 @@ class NodeRegistry:
         with self._lock:
             return [*self._builtin_registry, *self._dynamic_registry]
 
+
 def _register_builtin_operators() -> None:
     from . import builtin  # noqa: F401
 
+
 _register_builtin_operators()
+
 
 class NodeRegistryProvider:
     DEFAULT_BUCKET = "default"

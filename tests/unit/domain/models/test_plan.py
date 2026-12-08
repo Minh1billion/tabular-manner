@@ -2,6 +2,7 @@ import polars as pl
 
 from tabular_manner.engine.domain.models.plan import Plan
 
+
 class TestPlanCommit:
     def test_commit_replaces_handle_and_appends_history(self):
         plan = Plan(handle=pl.LazyFrame({"a": [1]}))
@@ -34,6 +35,7 @@ class TestPlanCommit:
         committed = plan.commit(pl.LazyFrame({"a": [2]}))
 
         assert committed.history == ("",)
+
 
 class TestPlanWithMeta:
     def test_with_meta_merges_into_existing_meta(self):

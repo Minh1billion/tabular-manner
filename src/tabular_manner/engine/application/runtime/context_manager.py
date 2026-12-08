@@ -1,5 +1,6 @@
 from ..compiler.graph import Node
 
+
 class ContextManager:
     def __init__(self):
         self._resources: dict[str, object] = {}

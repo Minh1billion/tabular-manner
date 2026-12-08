@@ -4,8 +4,10 @@ import pytest
 from tabular_manner.engine.application.nodes.builtin.merge import Join, Union
 from tabular_manner.engine.domain.models.plan import Plan
 
+
 def _plan(data: dict, history=(), meta=None) -> Plan:
     return Plan(handle=pl.LazyFrame(data), history=history, meta=meta or {})
+
 
 class TestUnion:
     def test_concatenates_rows_from_both_plans(self):
@@ -46,6 +48,7 @@ class TestUnion:
         collected = result.handle.collect()
 
         assert collected.height == 4
+
 
 class TestJoin:
     def test_joins_on_common_column(self):

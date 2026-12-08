@@ -5,9 +5,11 @@ from tabular_manner.engine.infrastructure.node_library.local_node_library_reposi
     LocalNodeLibraryRepository,
 )
 
+
 @pytest.fixture
 def repository(tmp_path):
     return LocalNodeLibraryRepository(root=str(tmp_path / ".node_library"))
+
 
 def _definition(name="double") -> CustomNodeDefinition:
     return CustomNodeDefinition(
@@ -16,6 +18,7 @@ def _definition(name="double") -> CustomNodeDefinition:
         created_at="2026-01-01T00:00:00+00:00",
         expression="value * 2",
     )
+
 
 class TestSaveAndGet:
     def test_save_then_get_roundtrips(self, repository):
@@ -29,6 +32,7 @@ class TestSaveAndGet:
         with pytest.raises(KeyError, match="No custom transform found"):
             repository.get("does_not_exist")
 
+
 class TestDelete:
     def test_delete_removes_definition(self, repository):
         repository.save(_definition())
@@ -41,6 +45,7 @@ class TestDelete:
     def test_delete_missing_raises(self, repository):
         with pytest.raises(KeyError, match="No custom transform found"):
             repository.delete("does_not_exist")
+
 
 class TestList:
     def test_list_empty_returns_empty(self, repository):

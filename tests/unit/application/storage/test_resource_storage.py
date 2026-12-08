@@ -6,10 +6,12 @@ from tabular_manner.engine.infrastructure.resource_storage.local_resource_storag
     LocalResourceStorageRepository,
 )
 
+
 @pytest.fixture
 def storage(tmp_path):
     repository = LocalResourceStorageRepository(root=str(tmp_path / ".resource_storage"))
     return ResourceStorage(repository=repository)
+
 
 class TestSaveAndLoad:
     def test_save_then_load_roundtrips_data(self, storage):
@@ -25,6 +27,7 @@ class TestSaveAndLoad:
         assert storage.list(bucket="team_a") == ["raw"]
         assert storage.list() == []
 
+
 class TestList:
     def test_list_returns_keys_without_extension(self, storage):
         storage.save("raw", pl.DataFrame({"a": [1]}).lazy())
@@ -34,6 +37,7 @@ class TestList:
 
     def test_list_empty_bucket_returns_empty_list(self, storage):
         assert storage.list() == []
+
 
 class TestDelete:
     def test_delete_removes_resource(self, storage):

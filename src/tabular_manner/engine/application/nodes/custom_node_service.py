@@ -5,11 +5,12 @@ import polars as pl
 
 from ...domain.models.custom_node import CustomNodeDefinition
 from ...domain.models.operator import Operator
-from .builtin.transform import Transform
 from ..ports.node_library_repository import NodeLibraryRepository
-from .registry import NodeRegistry, NodeRegistryProvider
 from ..runtime.expression_compiler import ExpressionCompiler
 from ..runtime.sandbox import Sandbox
+from .builtin.transform import Transform
+from .registry import NodeRegistry, NodeRegistryProvider
+
 
 def _build_operator_class(definition: CustomNodeDefinition) -> type[Operator]:
     expression = definition.expression
@@ -27,6 +28,7 @@ def _build_operator_class(definition: CustomNodeDefinition) -> type[Operator]:
     _CustomTransform.__qualname__ = definition.name
     return _CustomTransform
 
+
 class LibraryService:
     NAME_PATTERN = re.compile(r"[a-zA-Z_][a-zA-Z0-9_]*")
     TRANSFORM_ALLOWED_NAMES = frozenset({"value", "pl"})
@@ -40,11 +42,15 @@ class LibraryService:
 
     def _validate_name(self, name: str, registry: NodeRegistry) -> None:
         if not name or not self.NAME_PATTERN.fullmatch(name):
-            raise ValueError("'name' must be a non-empty identifier (letters, digits, underscore, not starting with a digit)")
+            raise ValueError(
+                "'name' must be a non-empty identifier (letters, digits, underscore, not starting with a digit)"
+            )
         if name in registry.keys():
             raise ValueError(f"Node type '{name}' is already registered")
 
-    def _persist_and_register(self, definition: CustomNodeDefinition, registry: NodeRegistry, bucket: str | None = None) -> CustomNodeDefinition:
+    def _persist_and_register(
+        self, definition: CustomNodeDefinition, registry: NodeRegistry, bucket: str | None = None
+    ) -> CustomNodeDefinition:
         self._repository.save(definition, bucket=bucket)
         try:
             registry.register_dynamic(definition.name, _build_operator_class(definition))

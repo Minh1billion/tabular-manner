@@ -3,6 +3,7 @@ import pytest
 
 from tabular_manner.engine import build_engine
 
+
 @pytest.mark.parametrize(
     "node_type, params, slots",
     [("join", {"on": ["a"]}, ["left", "right"]), ("union", {}, [None, None])],

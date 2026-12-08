@@ -2,6 +2,7 @@ from ..nodes.registry import NodeRegistry
 from ..runtime.sandbox import Sandbox
 from .graph import Graph, Node
 
+
 class Parser:
     @classmethod
     def from_json(cls, spec: dict, registry: NodeRegistry, sandbox: Sandbox) -> Graph:

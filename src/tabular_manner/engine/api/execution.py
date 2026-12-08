@@ -2,8 +2,8 @@ import logging
 import threading
 import uuid
 from collections import OrderedDict
-from datetime import datetime, timezone
-from typing import Any, Callable, Iterator
+from collections.abc import Callable, Iterator
+from typing import Any
 
 import polars as pl
 
@@ -12,15 +12,14 @@ from ..application.compiler.parser import Parser
 from ..application.compiler.schema_inference import SchemaInferenceError
 from ..application.compiler.validator import NodeValidationError, Validator
 from ..application.nodes.custom_node_service import LibraryService
-from ..application.runtime.context_manager import ContextManager
 from ..application.nodes.registry import NodeRegistry, NodeRegistryProvider
+from ..application.runtime.context_manager import ContextManager
 from ..application.runtime.sandbox import Sandbox
 from ..domain.models.plan import Plan
+from .events import build_event, build_failure
 
 logger = logging.getLogger(__name__)
 
-def _event(name: str, **data: Any) -> dict[str, Any]:
-    return {"event": name, "ts": datetime.now(timezone.utc).isoformat(), **data}
 
 def _failure_event(exc: Exception) -> dict[str, Any]:
     node_error_types = (NodeExecutionError, SchemaInferenceError, NodeValidationError)
@@ -33,7 +32,8 @@ def _failure_event(exc: Exception) -> dict[str, Any]:
     if isinstance(exc, node_error_types):
         data["node_id"] = exc.node_id
         data["node_type"] = exc.node_type
-    return _event("failed", **data)
+    return build_event("failed", **data)
+
 
 def _apply_default_bucket(spec: dict[str, Any], registry: NodeRegistry, bucket: str | None) -> dict[str, Any]:
     if bucket is None:
@@ -57,6 +57,7 @@ def _apply_default_bucket(spec: dict[str, Any], registry: NodeRegistry, bucket: 
 
     return {**spec, "nodes": nodes} if changed else spec
 
+
 class Execution:
     def __init__(
         self,
@@ -71,7 +72,7 @@ class Execution:
         self._sandbox = sandbox
         self._library_service = library_service
         self._max_cached_graphs = max_cached_graphs
-        self._graphs: "OrderedDict[str, Graph]" = OrderedDict()
+        self._graphs: OrderedDict[str, Graph] = OrderedDict()
         self._lock = threading.Lock()
 
     def _prepare(self, spec: dict[str, Any], bucket: str | None) -> tuple[NodeRegistry, dict[str, Any]]:
@@ -102,24 +103,27 @@ class Execution:
         try:
             registry, spec = self._prepare(spec, bucket)
 
-            yield _event("validating")
+            yield build_event("validating")
             Validator(registry, self._sandbox, self._context_manager).validate(spec)
 
-            yield _event("parsing")
+            yield build_event("parsing")
             graph = Parser.from_json(spec, registry, self._sandbox)
 
             execution_id = str(uuid.uuid4())
             self._remember(execution_id, graph)
-            yield _event("compiled", data={"execution_id": execution_id, "entries": list(graph.entry_ids), "node_count": len(graph.nodes)})
+            yield build_event(
+                "compiled",
+                data={"execution_id": execution_id, "entries": list(graph.entry_ids), "node_count": len(graph.nodes)},
+            )
         except Exception as exc:
             yield _failure_event(exc)
 
     def validate(self, spec: dict[str, Any], bucket: str | None = None) -> Iterator[dict[str, Any]]:
         try:
             registry, spec = self._prepare(spec, bucket)
-            yield _event("validating")
+            yield build_event("validating")
             Validator(registry, self._sandbox, self._context_manager).validate(spec)
-            yield _event("valid")
+            yield build_event("valid")
         except Exception as exc:
             event = _failure_event(exc)
             errors = getattr(exc, "errors", None)
@@ -130,11 +134,11 @@ class Execution:
     def infer_schemas(self, spec: dict[str, Any], bucket: str | None = None) -> Iterator[dict[str, Any]]:
         try:
             registry, spec = self._prepare(spec, bucket)
-            yield _event("inferring")
+            yield build_event("inferring")
             nodes = Validator(registry, self._sandbox, self._context_manager).trace_schemas(spec)
-            yield _event("completed", data={"nodes": nodes})
+            yield build_event("completed", data={"nodes": nodes})
         except Exception as exc:
-            yield _event("failed", error=str(exc), error_type=type(exc).__name__)
+            yield build_failure(exc)
 
     def execute(
         self,
@@ -160,11 +164,13 @@ class Execution:
                 raise ValueError(f"Unknown execution_id '{execution_id}'")
 
             if cancel_check is not None and cancel_check():
-                yield _event("cancelled", data={"execution_id": execution_id, "processed": 0, "total": len(graph.nodes)})
+                yield build_event(
+                    "cancelled", data={"execution_id": execution_id, "processed": 0, "total": len(graph.nodes)}
+                )
                 self.discard(execution_id)
                 return
 
-            yield _event("injecting_context")
+            yield build_event("injecting_context")
             self._context_manager.inject(graph.nodes)
 
             total = len(graph.nodes)
@@ -173,26 +179,30 @@ class Execution:
 
             initial_plan = Plan(handle=pl.LazyFrame(), meta={"execution_id": execution_id})
 
-            yield _event("running", total_nodes=total)
+            yield build_event("running", total_nodes=total)
             traversal = graph.traverse(initial_plan)
             try:
                 for kind, node_id, step in traversal:
                     if kind == "started":
                         if cancel_check is not None and cancel_check():
-                            yield _event("cancelled", data={"execution_id": execution_id, "processed": processed, "total": total})
+                            yield build_event(
+                                "cancelled", data={"execution_id": execution_id, "processed": processed, "total": total}
+                            )
                             self.discard(execution_id)
                             return
 
-                        yield _event("node_started", node_id=node_id)
+                        yield build_event("node_started", node_id=node_id)
                         continue
 
                     if kind == "progress":
                         if cancel_check is not None and cancel_check():
-                            yield _event("cancelled", data={"execution_id": execution_id, "processed": processed, "total": total})
+                            yield build_event(
+                                "cancelled", data={"execution_id": execution_id, "processed": processed, "total": total}
+                            )
                             self.discard(execution_id)
                             return
 
-                        yield _event(
+                        yield build_event(
                             "node_progress",
                             node_id=node_id,
                             rows_processed=step.get("processed"),
@@ -201,15 +211,19 @@ class Execution:
                         continue
 
                     processed += 1
-                    yield _event("node_completed", node_id=step.node_id, processed=processed, total=total)
+                    yield build_event("node_completed", node_id=step.node_id, processed=processed, total=total)
 
                     if step.is_leaf:
-                        leaf = {"node_id": step.node_id, "history": list(step.plan.history), "columns": step.plan.handle.collect_schema().names()}
+                        leaf = {
+                            "node_id": step.node_id,
+                            "history": list(step.plan.history),
+                            "columns": step.plan.handle.collect_schema().names(),
+                        }
                         leaves.append(leaf)
-                        yield _event("leaf_reached", **leaf)
+                        yield build_event("leaf_reached", **leaf)
             finally:
                 traversal.close()
 
-            yield _event("completed", data={"execution_id": execution_id, "leaves": leaves})
+            yield build_event("completed", data={"execution_id": execution_id, "leaves": leaves})
         except Exception as exc:
             yield _failure_event(exc)

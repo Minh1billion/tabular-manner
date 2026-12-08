@@ -7,8 +7,10 @@ from tabular_manner.engine.application.io.writer_factory import WriterFactory
 from tabular_manner.engine.application.nodes.builtin.io_bound import FetchPostgres, FetchS3, PushPostgres
 from tabular_manner.engine.domain.models.plan import Plan
 
+
 def _empty_plan() -> Plan:
     return Plan(handle=pl.LazyFrame())
+
 
 class TestFetchS3:
     def test_defaults_to_parquet_and_forwards_region(self):
@@ -18,7 +20,8 @@ class TestFetchS3:
             result, port = node.forward(_empty_plan())
 
         mocked.assert_called_once_with(
-            "s3://my-bucket/raw.parquet", storage_options={"region": "eu-west-1"},
+            "s3://my-bucket/raw.parquet",
+            storage_options={"region": "eu-west-1"},
         )
         assert port == "out"
         assert result.handle.collect().to_dict(as_series=False) == {"a": [1]}
@@ -47,6 +50,7 @@ class TestFetchS3:
             "s3://my-bucket/raw.parquet",
             storage_options={"region": "us-east-1", "aws_access_key_id": "AKIA"},
         )
+
 
 class TestFetchPostgres:
     def test_forwards_params_to_database_reader(self):
@@ -86,8 +90,10 @@ class TestFetchPostgres:
             node.forward(_empty_plan())
 
         mocked.assert_called_once_with(
-            query="SELECT id FROM customers WHERE active", uri="postgresql://localhost/db",
+            query="SELECT id FROM customers WHERE active",
+            uri="postgresql://localhost/db",
         )
+
 
 class TestPushPostgres:
     def test_forwards_params_to_database_writer(self):
@@ -106,7 +112,9 @@ class TestPushPostgres:
             result, port = node.forward(plan)
 
         write_mock.assert_called_once_with(
-            table_name="customers", connection="postgresql://localhost/db", if_table_exists="replace",
+            table_name="customers",
+            connection="postgresql://localhost/db",
+            if_table_exists="replace",
         )
         assert result is plan
         assert port == "out"

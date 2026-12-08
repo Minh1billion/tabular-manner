@@ -1,12 +1,12 @@
 import polars as pl
 import pytest
 
-
 from tabular_manner.engine import build_engine
 from tabular_manner.engine.application.io.resource_storage import ResourceStorage
 from tabular_manner.engine.infrastructure.resource_storage.local_resource_storage_repository import (
     LocalResourceStorageRepository,
 )
+
 
 @pytest.fixture
 def storage_root(tmp_path):
@@ -17,13 +17,16 @@ def storage_root(tmp_path):
     resource_storage.save("raw", df.lazy())
     return root
 
+
 @pytest.fixture
 def node_library_root(storage_root):
     return storage_root / "default" / ".node_lib"
 
+
 @pytest.fixture
 def engine(storage_root):
     return build_engine(storage_root=str(storage_root))
+
 
 def _completed(events: list[dict]) -> dict:
     failed = [e for e in events if e["event"] == "failed"]
@@ -32,10 +35,12 @@ def _completed(events: list[dict]) -> dict:
     assert completed, "expected a 'completed' event"
     return completed[0]["data"]
 
+
 def _failed(events: list[dict]) -> dict:
     failed = [e for e in events if e["event"] == "failed"]
     assert failed, "expected a 'failed' event"
     return failed[0]
+
 
 def _double_pipeline(node_id: str = "2") -> dict:
     return {
@@ -51,11 +56,16 @@ def _double_pipeline(node_id: str = "2") -> dict:
         ],
     }
 
+
 class TestRegisterTransform:
     def test_registers_successfully(self, engine):
-        events = list(engine.node_library.register_transform(
-            name="double", expression="value * 2", description="Doubles a numeric column",
-        ))
+        events = list(
+            engine.node_library.register_transform(
+                name="double",
+                expression="value * 2",
+                description="Doubles a numeric column",
+            )
+        )
         data = _completed(events)
         assert data["name"] == "double"
         assert data["expression"] == "value * 2"
@@ -89,6 +99,7 @@ class TestRegisterTransform:
         list(engine.node_library.register_transform(name="malicious", expression="pl.read_csv('/etc/passwd')"))
         assert not (node_library_root / "malicious.json").exists()
 
+
 class TestUsingCustomTransformInPipeline:
     def test_pipeline_produces_correct_values(self, engine):
         list(engine.node_library.register_transform(name="double", expression="value * 2"))
@@ -101,6 +112,7 @@ class TestUsingCustomTransformInPipeline:
         rows = _completed(loaded)["rows"]
         amounts = sorted(row["amount"] for row in rows)
         assert amounts == [20.0, 40.0, 60.0]
+
 
 class TestUnregisterTransform:
     def test_unregister_then_reuse_fails_validation(self, engine):
@@ -122,6 +134,7 @@ class TestUnregisterTransform:
     def test_unregister_unknown_custom_transform_fails(self, engine):
         events = list(engine.node_library.unregister_node("does_not_exist"))
         _failed(events)
+
 
 class TestDescribeNodes:
     def test_describes_builtin_operator_metadata(self, engine):
@@ -161,6 +174,7 @@ class TestDescribeNodes:
 
         assert not any(d["type"] == "double" for d in data["custom"])
 
+
 class TestGetAndListNodes:
     def test_get_returns_definition(self, engine):
         list(engine.node_library.register_transform(name="double", expression="value * 2", description="x2"))
@@ -183,6 +197,7 @@ class TestGetAndListNodes:
         events = list(engine.node_library.list_nodes())
         data = _completed(events)
         assert data["custom"] == []
+
 
 class TestPersistenceAcrossRestart:
     def test_custom_transform_survives_restart(self, storage_root):

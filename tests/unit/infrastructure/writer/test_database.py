@@ -5,6 +5,7 @@ import pytest
 
 from tabular_manner.engine.infrastructure.writer.database import DatabaseWriterAdapter
 
+
 class TestInit:
     @pytest.mark.parametrize("mode", ["append", "replace", "fail"])
     def test_accepts_valid_modes(self, mode):
@@ -20,6 +21,7 @@ class TestInit:
         adapter = DatabaseWriterAdapter(dsn="postgresql://localhost/db", table="customers")
 
         assert adapter.if_table_exists == "append"
+
 
 class TestExecute:
     def test_collects_and_writes_to_database(self):

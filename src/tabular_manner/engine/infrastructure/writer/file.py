@@ -1,17 +1,20 @@
 import os
 import uuid
+from collections.abc import Iterator
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any
 
 import polars as pl
 import pyarrow.ipc as ipc
 import pyarrow.parquet as pq
 
+from ...application.io.defaults import CHUNK_ROWS, FILE_FORMATS, PROGRESS_THRESHOLD_ROWS
 from ...application.ports.writer_adapter import WriterAdapter
 from ..atomic import atomic_path
 
+
 class FileWriterAdapter(WriterAdapter):
-    _SUPPORTED_FORMATS = ("csv", "parquet", "arrow", "json")
+    _SUPPORTED_FORMATS = FILE_FORMATS
     _STREAMABLE_FORMATS = ("csv", "parquet", "arrow")
 
     def __init__(
@@ -22,10 +25,7 @@ class FileWriterAdapter(WriterAdapter):
         include_header: bool = True,
     ):
         if format not in self._SUPPORTED_FORMATS:
-            raise ValueError(
-                f"Unsupported file format '{format}'. "
-                f"Expected one of {self._SUPPORTED_FORMATS}."
-            )
+            raise ValueError(f"Unsupported file format '{format}'. Expected one of {self._SUPPORTED_FORMATS}.")
 
         self.path = path
         self.format = format
@@ -51,8 +51,8 @@ class FileWriterAdapter(WriterAdapter):
     def execute_streaming(
         self,
         lf: pl.LazyFrame,
-        chunk_size: int = 100_000,
-        progress_threshold_rows: int | None = 200_000,
+        chunk_size: int = CHUNK_ROWS,
+        progress_threshold_rows: int | None = PROGRESS_THRESHOLD_ROWS,
     ) -> Iterator[dict[str, Any]] | None:
         if self.format not in self._STREAMABLE_FORMATS:
             return None

@@ -5,12 +5,15 @@ from tabular_manner.engine.application.compiler.schema_inference import SchemaIn
 from tabular_manner.engine.application.nodes.registry import NodeRegistry
 from tabular_manner.engine.application.runtime.sandbox import Sandbox
 
+
 def _node(node_id, node_type, params):
     return {"id": node_id, "type": node_type, "name": node_id, "params": params}
+
 
 def _graph(nodes, connections):
     spec = {"nodes": nodes, "connections": connections}
     return Parser.from_json(spec, NodeRegistry(), Sandbox())
+
 
 class TestLinearChain:
     def test_propagates_schema_through_single_input_nodes(self):
@@ -29,6 +32,7 @@ class TestLinearChain:
         assert schemas["log"].get("a").is_float()
         assert schemas["sel"].names() == ["a"]
 
+
 class TestFanIn:
     def test_waits_for_both_branches_before_inferring(self):
         graph = _graph(
@@ -46,6 +50,7 @@ class TestFanIn:
         schemas = SchemaInference().infer(graph)
 
         assert schemas["j"].names() == ["id", "x", "y"]
+
 
 class TestErrorReporting:
     def test_raises_with_failing_node_id_and_type(self):

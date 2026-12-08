@@ -9,9 +9,11 @@ from tabular_manner.engine.infrastructure.node_library.s3_node_library_repositor
     S3NodeLibraryRepository,
 )
 
+
 @pytest.fixture
 def repository():
     return S3NodeLibraryRepository(bucket_name="my-bucket", root_prefix="node_library")
+
 
 @pytest.fixture
 def stubber(repository):
@@ -19,6 +21,7 @@ def stubber(repository):
     stubber.activate()
     yield stubber
     stubber.deactivate()
+
 
 def _definition(name: str = "double") -> CustomNodeDefinition:
     return CustomNodeDefinition(
@@ -28,8 +31,10 @@ def _definition(name: str = "double") -> CustomNodeDefinition:
         expression="value * 2",
     )
 
+
 def _body_stream(payload: dict) -> "io.BytesIO":
     return io.BytesIO(json.dumps(payload).encode("utf-8"))
+
 
 class TestSave:
     def test_puts_json_body_under_prefixed_key(self, repository, stubber):
@@ -57,6 +62,7 @@ class TestSave:
         repository.save(definition)
 
         stubber.assert_no_pending_responses()
+
 
 class TestGet:
     def test_returns_definition_when_present(self, repository, stubber):
@@ -87,6 +93,7 @@ class TestGet:
         with pytest.raises(KeyError, match="No custom transform found under name 'double'"):
             repository.get("double")
 
+
 class TestDelete:
     def test_deletes_existing_definition(self, repository, stubber):
         stubber.add_response(
@@ -115,6 +122,7 @@ class TestDelete:
         with pytest.raises(KeyError, match="No custom transform found under name 'double'"):
             repository.delete("double")
 
+
 class TestList:
     def test_returns_definitions_sorted_by_name(self, repository, stubber):
         stubber.add_response(
@@ -130,26 +138,30 @@ class TestList:
         )
         stubber.add_response(
             "get_object",
-            {"Body": _body_stream(
-                {
-                    "name": "double",
-                    "description": "",
-                    "created_at": "2024-01-01T00:00:00+00:00",
-                    "expression": "value * 2",
-                }
-            )},
+            {
+                "Body": _body_stream(
+                    {
+                        "name": "double",
+                        "description": "",
+                        "created_at": "2024-01-01T00:00:00+00:00",
+                        "expression": "value * 2",
+                    }
+                )
+            },
             {"Bucket": "my-bucket", "Key": "node_library/double.json"},
         )
         stubber.add_response(
             "get_object",
-            {"Body": _body_stream(
-                {
-                    "name": "add_one",
-                    "description": "",
-                    "created_at": "2024-01-01T00:00:00+00:00",
-                    "expression": "value + 1",
-                }
-            )},
+            {
+                "Body": _body_stream(
+                    {
+                        "name": "add_one",
+                        "description": "",
+                        "created_at": "2024-01-01T00:00:00+00:00",
+                        "expression": "value + 1",
+                    }
+                )
+            },
             {"Bucket": "my-bucket", "Key": "node_library/add_one.json"},
         )
 

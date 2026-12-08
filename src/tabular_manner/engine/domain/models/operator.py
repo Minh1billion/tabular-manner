@@ -1,16 +1,19 @@
 from abc import ABC
+from collections.abc import Iterator
 from enum import Enum
-from typing import Any, ClassVar, Iterator
+from typing import Any, ClassVar
 
 from .plan import Plan
 from .schema import Schema
 
 TypeSpec = type | tuple[type, type]
 
+
 class SchemaStrategy(str, Enum):
     STRUCTURAL = "structural"
     DECLARED = "declared"
     SAMPLED = "sampled"
+
 
 class Operator(ABC):
     required: ClassVar[dict[str, TypeSpec]] = {}
@@ -31,9 +34,7 @@ class Operator(ABC):
     def __init_subclass__(cls, **kwargs):
         super().__init_subclass__(**kwargs)
         if cls.schema_strategy is SchemaStrategy.DECLARED and cls.declared_schema is Operator.declared_schema:
-            raise TypeError(
-                f"'{cls.__name__}' sets schema_strategy=DECLARED but does not override declared_schema()"
-            )
+            raise TypeError(f"'{cls.__name__}' sets schema_strategy=DECLARED but does not override declared_schema()")
 
     def valid_ports(self) -> tuple[str, ...]:
         return self.ports if self.ports is not None else (self.default_port,)

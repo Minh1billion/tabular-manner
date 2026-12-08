@@ -2,6 +2,7 @@ from dataclasses import dataclass
 
 import polars as pl
 
+
 def dtype_group(dtype: pl.DataType) -> str:
     if dtype.is_numeric():
         return "numeric"
@@ -12,6 +13,7 @@ def dtype_group(dtype: pl.DataType) -> str:
     if dtype.is_temporal():
         return "temporal"
     return "other"
+
 
 @dataclass(frozen=True)
 class Schema:
@@ -30,10 +32,7 @@ class Schema:
         return {k: str(v) for k, v in self.fields.items()}
 
     def describe(self) -> list[dict[str, str]]:
-        return [
-            {"name": name, "dtype": str(dtype), "group": dtype_group(dtype)}
-            for name, dtype in self.fields.items()
-        ]
+        return [{"name": name, "dtype": str(dtype), "group": dtype_group(dtype)} for name, dtype in self.fields.items()]
 
     @classmethod
     def from_polars(cls, schema: pl.Schema) -> "Schema":

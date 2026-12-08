@@ -1,10 +1,12 @@
-from typing import Any, Iterator
+from collections.abc import Iterator
+from typing import Any
 
 import polars as pl
 import pyarrow.parquet as pq
 
 from ...application.ports.resource_storage_repository import ResourceStorageRepository
 from ..s3.config import build_boto3_client, build_storage_options
+
 
 class _MultipartBuffer:
     def __init__(self):
@@ -42,6 +44,7 @@ class _MultipartBuffer:
         data = bytes(self._pending)
         self._pending.clear()
         return data
+
 
 class S3ResourceStorageRepository(ResourceStorageRepository):
     supports_streaming_write = True
@@ -152,9 +155,7 @@ class S3ResourceStorageRepository(ResourceStorageRepository):
             if writer is not None:
                 writer.close()
             if upload_id is not None:
-                self._client.abort_multipart_upload(
-                    Bucket=self._bucket_name, Key=object_key, UploadId=upload_id
-                )
+                self._client.abort_multipart_upload(Bucket=self._bucket_name, Key=object_key, UploadId=upload_id)
             raise
         else:
             if not wrote_any_batch:
@@ -186,7 +187,7 @@ class S3ResourceStorageRepository(ResourceStorageRepository):
         names = []
         for page in paginator.paginate(Bucket=self._bucket_name, Prefix=prefix):
             for obj in page.get("Contents", []):
-                names.append(obj["Key"][len(prefix):])
+                names.append(obj["Key"][len(prefix) :])
         return sorted(names)
 
     def delete(self, key: str, bucket: str | None = None) -> None:

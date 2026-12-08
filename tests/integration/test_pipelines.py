@@ -2,6 +2,7 @@ import pytest
 
 from tests.support.paths import samples_dir
 
+
 def _run(engine, load_spec, mock_name: str) -> dict:
     spec = load_spec(mock_name)
     events = list(engine.execution.execute(spec=spec))
@@ -14,8 +15,10 @@ def _run(engine, load_spec, mock_name: str) -> dict:
 
     return completed[0]["data"]
 
+
 def _leaves_by_node(result: dict) -> dict:
     return {leaf["node_id"]: leaf for leaf in result["leaves"]}
+
 
 class TestBasicCleanPipeline:
     def test_produces_single_branch_with_all_columns(self, engine, load_spec):
@@ -29,6 +32,7 @@ class TestBasicCleanPipeline:
             "Select Columns",
             "Fill Missing (Mean)",
         ]
+
 
 class TestFanoutCleanPipeline:
     def test_produces_two_independent_branches(self, engine, load_spec):
@@ -47,6 +51,7 @@ class TestFanoutCleanPipeline:
         assert leaves["4"]["history"] == shared_prefix
         assert leaves["6"]["history"] == shared_prefix + ["Select Customer Only"]
 
+
 class TestJoinPipeline:
     def test_joins_customers_with_amounts_on_customer_column(self, engine, load_spec):
         result = _run(engine, load_spec, "join_pipeline.json")
@@ -59,6 +64,7 @@ class TestJoinPipeline:
             "Fetch Mid",
             "Join Customers With Amounts",
         ]
+
 
 class TestUnionPipeline:
     def test_unions_two_branches_from_the_same_source(self, engine, load_spec):
@@ -76,6 +82,7 @@ class TestUnionPipeline:
             "Branch B Fill",
             "Union Branches",
         ]
+
 
 class TestAllMocksRunCleanly:
     @pytest.mark.parametrize("mock_path", sorted(samples_dir().glob("*.json")), ids=lambda p: p.name)

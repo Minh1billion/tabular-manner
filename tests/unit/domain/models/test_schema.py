@@ -3,6 +3,7 @@ import pytest
 
 from tabular_manner.engine.domain.models.schema import Schema
 
+
 class TestNamesAndGet:
     def test_names_returns_column_names_in_order(self):
         schema = Schema({"a": pl.Int64, "b": pl.String})
@@ -19,6 +20,7 @@ class TestNamesAndGet:
 
         assert schema.get("ghost") is None
 
+
 class TestToPolars:
     def test_produces_lazyframe_with_matching_schema_and_zero_rows(self):
         schema = Schema({"a": pl.Int64, "b": pl.String})
@@ -28,11 +30,13 @@ class TestToPolars:
         assert lf.collect_schema() == pl.Schema({"a": pl.Int64, "b": pl.String})
         assert lf.collect().height == 0
 
+
 class TestAsStrDict:
     def test_converts_dtypes_to_strings(self):
         schema = Schema({"a": pl.Int64, "b": pl.String})
 
         assert schema.as_str_dict() == {"a": "Int64", "b": "String"}
+
 
 class TestFromPolars:
     def test_wraps_polars_schema(self):
@@ -41,6 +45,7 @@ class TestFromPolars:
         schema = Schema.from_polars(polars_schema)
 
         assert schema.fields == {"a": pl.Int64, "b": pl.String}
+
 
 class TestFromDeclared:
     def test_resolves_dtype_names_to_polars_types(self):

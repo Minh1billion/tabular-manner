@@ -3,6 +3,7 @@ import shutil
 import sys
 from pathlib import Path
 
+
 def _find_repo_root(marker: str = "pyproject.toml") -> Path:
     """Walk up from the current working directory to find the repo root.
 
@@ -16,19 +17,22 @@ def _find_repo_root(marker: str = "pyproject.toml") -> Path:
         if (p / marker).exists():
             return p
     raise FileNotFoundError(
-        f"Could not find '{marker}' above {Path.cwd()}. "
-        "Run `tm` from inside a tabular-manner checkout."
+        f"Could not find '{marker}' above {Path.cwd()}. Run `tm` from inside a tabular-manner checkout."
     )
+
 
 PROJECT_ROOT = _find_repo_root()
 SCRIPTS_DIR = PROJECT_ROOT / "scripts"
+
 
 def _clean_pycache(root: Path) -> None:
     for cache_dir in root.rglob("__pycache__"):
         shutil.rmtree(cache_dir, ignore_errors=True)
 
+
 def _available_scripts() -> list[str]:
     return sorted(path.stem for path in SCRIPTS_DIR.glob("*.py"))
+
 
 def run_script(name: str, args: list[str]) -> None:
     """Run `scripts/<name>.py` with `args` as sys.argv, accepting the name with or without a `.py` suffix."""
@@ -47,6 +51,7 @@ def run_script(name: str, args: list[str]) -> None:
         runpy.run_path(str(script_path), run_name="__main__")
     finally:
         _clean_pycache(PROJECT_ROOT)
+
 
 def main() -> None:
     """Entry point for the `tm` console script: `tm <script>[.py] [args...]`."""

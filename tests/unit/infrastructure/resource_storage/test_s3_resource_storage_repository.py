@@ -9,9 +9,11 @@ from tabular_manner.engine.infrastructure.resource_storage.s3_resource_storage_r
     S3ResourceStorageRepository,
 )
 
+
 @pytest.fixture
 def repository():
     return S3ResourceStorageRepository(bucket_name="my-bucket", root_prefix="data")
+
 
 @pytest.fixture
 def stubber(repository):
@@ -19,6 +21,7 @@ def stubber(repository):
     stubber.activate()
     yield stubber
     stubber.deactivate()
+
 
 class _FakeS3Client:
     def __init__(self):
@@ -50,20 +53,20 @@ class _FakeS3Client:
         self.calls.append("abort_multipart_upload")
         self._uploads.pop(UploadId, None)
 
+
 @pytest.fixture
 def fake_client(repository):
     fake = _FakeS3Client()
     repository._client = fake
     return fake
 
+
 class TestSaveStreaming:
     def test_multiple_parts_uploaded_when_total_exceeds_threshold(self, repository, fake_client):
         repository.MIN_PART_SIZE = 200
 
         lf = pl.LazyFrame({"a": range(5_000)})
-        events = list(
-            repository.save_streaming(key="raw.parquet", lf=lf, total=5_000, chunk_size=500)
-        )
+        events = list(repository.save_streaming(key="raw.parquet", lf=lf, total=5_000, chunk_size=500))
 
         upload_part_calls = fake_client.calls.count("upload_part")
         assert upload_part_calls > 1
@@ -118,6 +121,7 @@ class TestSaveStreaming:
         assert fake_client.calls == []
         assert called["path"] == "s3://my-bucket/data/raw.parquet"
 
+
 class TestResolveWritePath:
     def test_returns_s3_uri_with_prefix_and_bucket(self, repository):
         path = repository.resolve_write_path(key="raw.parquet", bucket="team_a")
@@ -132,6 +136,7 @@ class TestResolveWritePath:
     def test_rejects_empty_key(self, repository):
         with pytest.raises(ValueError, match="'key' must not be empty"):
             repository.resolve_write_path(key="")
+
 
 class TestGetObject:
     def test_returns_uri_when_object_exists(self, repository, stubber):
@@ -156,6 +161,7 @@ class TestGetObject:
 
         with pytest.raises(KeyError, match="No resource found under key 'raw.parquet'"):
             repository.get_object(key="raw.parquet")
+
 
 class TestList:
     def test_returns_sorted_relative_keys(self, repository, stubber):
@@ -194,6 +200,7 @@ class TestList:
 
         assert result == ["raw.parquet"]
 
+
 class TestDelete:
     def test_deletes_existing_object(self, repository, stubber):
         stubber.add_response(
@@ -221,6 +228,7 @@ class TestDelete:
 
         with pytest.raises(KeyError, match="No resource found under key 'raw.parquet'"):
             repository.delete(key="raw.parquet")
+
 
 class TestStorageOptions:
     def test_exposes_region_by_default(self):
