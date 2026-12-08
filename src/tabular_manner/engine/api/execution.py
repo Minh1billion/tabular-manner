@@ -14,9 +14,11 @@ from ..application.compiler.validator import NodeValidationError, Validator
 from ..application.nodes.custom_node_service import LibraryService
 from ..application.nodes.registry import NodeRegistry, NodeRegistryProvider
 from ..application.runtime.context_manager import ContextManager
+from ..application.runtime.progress import LINEAGE_META_KEY, TRACKER_META_KEY, ProgressTracker
 from ..application.runtime.sandbox import Sandbox
 from ..domain.models.plan import Plan
 from .events import build_event, build_failure
+from .stage_events import StageReporter
 
 logger = logging.getLogger(__name__)
 
@@ -146,6 +148,7 @@ class Execution:
         spec: dict[str, Any] | None = None,
         bucket: str | None = None,
         cancel_check: Callable[[], bool] | None = None,
+        track_progress: bool = True,
     ) -> Iterator[dict[str, Any]]:
         try:
             if execution_id is None and spec is None:
@@ -174,44 +177,46 @@ class Execution:
             self._context_manager.inject(graph.nodes)
 
             total = len(graph.nodes)
-            processed = 0
             leaves: list[dict[str, Any]] = []
 
-            initial_plan = Plan(handle=pl.LazyFrame(), meta={"execution_id": execution_id})
+            tracker = ProgressTracker() if track_progress else None
+            meta: dict[str, Any] = {"execution_id": execution_id}
+            if tracker is not None:
+                meta[TRACKER_META_KEY] = tracker
+            initial_plan = Plan(handle=pl.LazyFrame(), meta=meta)
+            reporter = StageReporter(graph.nodes, tracker)
+
+            def cancelled() -> dict[str, Any]:
+                return build_event(
+                    "cancelled",
+                    data={"execution_id": execution_id, "processed": reporter.completed, "total": total},
+                )
 
             yield build_event("running", total_nodes=total)
             traversal = graph.traverse(initial_plan)
             try:
                 for kind, node_id, step in traversal:
+                    is_sink = graph.nodes[node_id].operator.is_sink
+
                     if kind == "started":
                         if cancel_check is not None and cancel_check():
-                            yield build_event(
-                                "cancelled", data={"execution_id": execution_id, "processed": processed, "total": total}
-                            )
+                            yield cancelled()
                             self.discard(execution_id)
                             return
-
-                        yield build_event("node_started", node_id=node_id)
+                        if is_sink:
+                            yield from reporter.begin(node_id, step.meta.get(LINEAGE_META_KEY, ()))
                         continue
 
                     if kind == "progress":
                         if cancel_check is not None and cancel_check():
-                            yield build_event(
-                                "cancelled", data={"execution_id": execution_id, "processed": processed, "total": total}
-                            )
+                            yield cancelled()
                             self.discard(execution_id)
                             return
-
-                        yield build_event(
-                            "node_progress",
-                            node_id=node_id,
-                            rows_processed=step.get("processed"),
-                            rows_total=step.get("total"),
-                        )
+                        yield from reporter.tick(node_id, step.get("processed"), step.get("total"))
                         continue
 
-                    processed += 1
-                    yield build_event("node_completed", node_id=step.node_id, processed=processed, total=total)
+                    if is_sink:
+                        yield from reporter.end(node_id)
 
                     if step.is_leaf:
                         leaf = {
@@ -224,6 +229,7 @@ class Execution:
             finally:
                 traversal.close()
 
+            yield from reporter.finish_all()
             yield build_event("completed", data={"execution_id": execution_id, "leaves": leaves})
         except Exception as exc:
             yield _failure_event(exc)

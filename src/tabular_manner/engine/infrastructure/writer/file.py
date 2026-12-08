@@ -53,22 +53,29 @@ class FileWriterAdapter(WriterAdapter):
         lf: pl.LazyFrame,
         chunk_size: int = CHUNK_ROWS,
         progress_threshold_rows: int | None = PROGRESS_THRESHOLD_ROWS,
+        total: int | None = None,
+        estimate_total: bool = True,
     ) -> Iterator[dict[str, Any]] | None:
         if self.format not in self._STREAMABLE_FORMATS:
             return None
-        return self._execute_streaming(lf, chunk_size, progress_threshold_rows)
+        return self._execute_streaming(lf, chunk_size, progress_threshold_rows, total, estimate_total)
 
     def _execute_streaming(
-        self, lf: pl.LazyFrame, chunk_size: int, progress_threshold_rows: int | None
+        self,
+        lf: pl.LazyFrame,
+        chunk_size: int,
+        progress_threshold_rows: int | None,
+        total: int | None = None,
+        estimate_total: bool = True,
     ) -> Iterator[dict[str, Any]]:
         path = Path(self.path)
         path.parent.mkdir(parents=True, exist_ok=True)
 
-        total: int | None = None
-        try:
-            total = lf.select(pl.len()).collect().item()
-        except Exception:
-            total = None
+        if estimate_total:
+            try:
+                total = lf.select(pl.len()).collect().item()
+            except Exception:
+                total = None
 
         if total is not None and progress_threshold_rows is not None and total <= progress_threshold_rows:
             self.execute(lf)
