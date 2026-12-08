@@ -3,13 +3,16 @@ from pathlib import Path
 
 from tabular_manner.engine import Engine, build_engine
 
+
 def _find_repo_root(marker: str = "pyproject.toml") -> Path:
     for p in Path(__file__).resolve().parents:
         if (p / marker).exists():
             return p
     raise FileNotFoundError(marker)
 
+
 project_root = _find_repo_root()
+
 
 def run_mock(execution, pipeline_path: Path) -> None:
     print(f"\n{'=' * 60}")
@@ -44,13 +47,12 @@ def run_mock(execution, pipeline_path: Path) -> None:
     print(f"\n[OK] Pipeline: {spec.get('name', pipeline_path.stem)}")
     print(f"     Branches: {len(result['leaves'])}")
 
+
 def main() -> None:
     samples_dir = project_root / "samples" / "json"
     if not samples_dir.exists():
         print(f"No samples directory found at {samples_dir}")
         return
-    
-    
 
     pipeline_paths = sorted(samples_dir.glob("*.json"))
     if not pipeline_paths:

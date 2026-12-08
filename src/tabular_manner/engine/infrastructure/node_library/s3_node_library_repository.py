@@ -5,6 +5,7 @@ from ...application.ports.node_library_repository import NodeLibraryRepository
 from ...domain.models.custom_node import CustomNodeDefinition
 from ..s3.config import build_boto3_client
 
+
 class S3NodeLibraryRepository(NodeLibraryRepository):
     def __init__(
         self,

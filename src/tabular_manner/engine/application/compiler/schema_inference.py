@@ -3,12 +3,14 @@ from collections import deque
 from ...domain.models.schema import Schema
 from .graph import Graph
 
+
 class SchemaInferenceError(RuntimeError):
     def __init__(self, node_id: str, node_type: str, original: Exception):
         super().__init__(f"Node '{node_id}' ({node_type}) failed schema inference: {original}")
         self.node_id = node_id
         self.node_type = node_type
         self.original = original
+
 
 class SchemaInference:
     def infer(self, graph: Graph) -> dict[str, Schema]:
@@ -25,7 +27,9 @@ class SchemaInference:
 
             try:
                 if not operator.fan_in:
-                    schema = operator.infer_schema() if incoming_schema is None else operator.infer_schema(incoming_schema)
+                    schema = (
+                        operator.infer_schema() if incoming_schema is None else operator.infer_schema(incoming_schema)
+                    )
                 else:
                     bucket = pending.setdefault(node_id, {})
                     bucket.setdefault(source_id, []).append(incoming_schema)
@@ -43,7 +47,7 @@ class SchemaInference:
                 raise SchemaInferenceError(node_id, operator.type, exc) from exc
 
             schemas[node_id] = schema
-            for port, next_ids in node.out_ports.items():
+            for next_ids in node.out_ports.values():
                 for next_id in next_ids:
                     frontier.append((next_id, node_id, schema))
 

@@ -3,9 +3,11 @@ import pytest
 
 from tabular_manner.engine.application.runtime.expression_compiler import ExpressionCompiler
 
+
 @pytest.fixture
 def compiler():
     return ExpressionCompiler()
+
 
 class TestConstantsAndNames:
     def test_evaluates_constant(self, compiler):
@@ -14,8 +16,10 @@ class TestConstantsAndNames:
     def test_evaluates_name(self, compiler):
         assert compiler.evaluate("value", {"value": 10}) == 10
 
+
 class _Holder:
     amount = 100
+
 
 class TestAttributeAndCall:
     def test_evaluates_attribute_access(self, compiler):
@@ -31,6 +35,7 @@ class TestAttributeAndCall:
 
         assert isinstance(result, pl.Expr)
 
+
 class TestBinOp:
     @pytest.mark.parametrize(
         "expression,expected",
@@ -45,10 +50,12 @@ class TestBinOp:
     def test_binary_operators(self, compiler, expression, expected):
         assert compiler.evaluate(expression, {}) == expected
 
+
 class TestUnaryOp:
     def test_not_negates_value(self, compiler):
         assert compiler.evaluate("not True", {}) is False
         assert compiler.evaluate("not False", {}) is True
+
 
 class TestBoolOp:
     def test_and_short_circuits_on_falsy(self, compiler):
@@ -62,6 +69,7 @@ class TestBoolOp:
 
     def test_or_returns_first_truthy(self, compiler):
         assert compiler.evaluate("0 or 3", {}) == 3
+
 
 class TestCompare:
     @pytest.mark.parametrize(
@@ -81,6 +89,7 @@ class TestCompare:
     def test_chained_comparison(self, compiler):
         assert compiler.evaluate("1 < 2 < 3", {}) is True
         assert compiler.evaluate("1 < 2 < 1", {}) is False
+
 
 class TestUnsupportedSyntax:
     def test_raises_for_unsupported_node(self, compiler):

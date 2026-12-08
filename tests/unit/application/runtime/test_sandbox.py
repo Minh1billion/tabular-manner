@@ -2,9 +2,11 @@ import pytest
 
 from tabular_manner.engine.application.runtime.sandbox import Sandbox
 
+
 @pytest.fixture
 def sandbox():
     return Sandbox()
+
 
 class TestSandboxBlocksArbitraryPlCalls:
     @pytest.mark.parametrize(
@@ -37,6 +39,7 @@ class TestSandboxBlocksArbitraryPlCalls:
             sandbox.check_expression(expression)
 
         assert not target.exists()
+
 
 class TestSandboxAdversarial:
     @pytest.mark.parametrize(
@@ -96,6 +99,7 @@ class TestSandboxAdversarial:
         with pytest.raises(ValueError):
             sandbox.check_expression("os", allowed_names=frozenset({"df", "pl"}))
 
+
 class TestSandboxBlocksAttributeChainBypass:
     @pytest.mark.parametrize(
         "expression",
@@ -112,9 +116,8 @@ class TestSandboxBlocksAttributeChainBypass:
 
     def test_blocked_value_identifier_chain(self, sandbox):
         with pytest.raises(ValueError):
-            sandbox.check_expression(
-                "value.map_elements(pl.col)", allowed_names=frozenset({"value", "pl"})
-            )
+            sandbox.check_expression("value.map_elements(pl.col)", allowed_names=frozenset({"value", "pl"}))
+
 
 class TestSandboxAllowsLegitimateExpressions:
     @pytest.mark.parametrize(

@@ -1,5 +1,6 @@
 from pathlib import Path
 
+
 def find_repo_root(marker: str = "pyproject.toml") -> Path:
     """Walk up from this file to find the repo root."""
     for p in Path(__file__).resolve().parents:
@@ -7,8 +8,10 @@ def find_repo_root(marker: str = "pyproject.toml") -> Path:
             return p
     raise FileNotFoundError(marker)
 
+
 def samples_dir() -> Path:
     return find_repo_root() / "samples" / "json"
+
 
 def default_storage_root() -> Path:
     return find_repo_root() / ".tm"

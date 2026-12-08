@@ -8,11 +8,13 @@ from .graph import Graph
 from .parser import Parser
 from .schema_inference import SchemaInferenceError
 
+
 class NodeValidationError(ValueError):
     def __init__(self, node_id: str, node_type: str, message: str):
         super().__init__(message)
         self.node_id = node_id
         self.node_type = node_type
+
 
 class Validator:
     def __init__(self, registry: NodeRegistry, sandbox: Sandbox, context_manager=None):
@@ -40,12 +42,14 @@ class Validator:
 
         for node_id in order:
             if node_id in local_errors:
-                surfaced.append({
-                    "node_id": node_id,
-                    "node_type": node_types[node_id],
-                    "message": local_errors[node_id],
-                    "exception": NodeValidationError(node_id, node_types[node_id], local_errors[node_id]),
-                })
+                surfaced.append(
+                    {
+                        "node_id": node_id,
+                        "node_type": node_types[node_id],
+                        "message": local_errors[node_id],
+                        "exception": NodeValidationError(node_id, node_types[node_id], local_errors[node_id]),
+                    }
+                )
                 blocked.add(node_id)
                 continue
             if any(parent in blocked or parent in local_errors for parent in incoming_ids[node_id]):
@@ -194,7 +198,9 @@ class Validator:
                     continue
                 if operator_cls.in_ports is not None:
                     slots = [c.get("into") for c in conns]
-                    if sorted(s for s in slots if s is not None) != sorted(operator_cls.in_ports) or len(set(slots)) != len(slots):
+                    if sorted(s for s in slots if s is not None) != sorted(operator_cls.in_ports) or len(
+                        set(slots)
+                    ) != len(slots):
                         errors[node_id] = (
                             f"Fan-in node '{node_id}' of type '{node_types[node_id]}' requires each "
                             f"incoming connection to set 'into' to one of {operator_cls.in_ports} "
@@ -216,8 +222,7 @@ class Validator:
                 port = c.get("on", "out")
                 if port not in valid_ports:
                     errors[node_id] = (
-                        f"Connection from node '{node_id}' uses port '{port}', "
-                        f"but valid ports are {valid_ports}"
+                        f"Connection from node '{node_id}' uses port '{port}', but valid ports are {valid_ports}"
                     )
                     break
 
@@ -238,7 +243,9 @@ class Validator:
 
             try:
                 if not operator.fan_in:
-                    schema = operator.infer_schema() if incoming_schema is None else operator.infer_schema(incoming_schema)
+                    schema = (
+                        operator.infer_schema() if incoming_schema is None else operator.infer_schema(incoming_schema)
+                    )
                 else:
                     bucket = pending.setdefault(node_id, {})
                     bucket.setdefault(source_id, []).append(incoming_schema)
@@ -255,15 +262,17 @@ class Validator:
                 failed.add(node_id)
                 if self.context_manager is None and operator.context:
                     continue
-                errors.append({
-                    "node_id": node_id,
-                    "node_type": operator.type,
-                    "message": str(schema_error),
-                    "exception": schema_error,
-                })
+                errors.append(
+                    {
+                        "node_id": node_id,
+                        "node_type": operator.type,
+                        "message": str(schema_error),
+                        "exception": schema_error,
+                    }
+                )
                 continue
 
-            for port, next_ids in node.out_ports.items():
+            for next_ids in node.out_ports.values():
                 for next_id in next_ids:
                     frontier.append((next_id, node_id, schema))
 
@@ -282,7 +291,11 @@ class Validator:
         if not unknown:
             return
         errors = [
-            {"node_id": n["id"], "node_type": n["type"], "message": f"Unknown node type '{n['type']}' for node '{n['id']}'"}
+            {
+                "node_id": n["id"],
+                "node_type": n["type"],
+                "message": f"Unknown node type '{n['type']}' for node '{n['id']}'",
+            }
             for n in unknown
         ]
         exc = NodeValidationError(errors[0]["node_id"], errors[0]["node_type"], errors[0]["message"])
@@ -330,7 +343,7 @@ class Validator:
                     continue
 
                 if color[next_id] == GRAY:
-                    cycle = " -> ".join(path[path.index(next_id):] + [next_id])
+                    cycle = " -> ".join(path[path.index(next_id) :] + [next_id])
                     raise ValueError(f"Cycle detected in graph: {cycle}")
                 if color[next_id] == WHITE:
                     color[next_id] = GRAY

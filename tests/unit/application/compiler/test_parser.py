@@ -5,17 +5,21 @@ from tabular_manner.engine.application.nodes.registry import NodeRegistry
 from tabular_manner.engine.application.runtime.sandbox import Sandbox
 from tabular_manner.engine.domain.models.operator import Operator
 
+
 class _NamedPortOperator(Operator):
     ports = ("true", "false")
 
     def forward(self, plan):
         return plan, "true"
 
+
 def _spec(nodes, connections):
     return {"nodes": nodes, "connections": connections}
 
+
 def _node(node_id, node_type="select", params=None):
     return {"id": node_id, "type": node_type, "name": node_id, "params": params or {"columns": ["a"]}}
+
 
 @pytest.fixture
 def registry():
@@ -23,9 +27,11 @@ def registry():
     reg.register_dynamic("named_port_op", _NamedPortOperator)
     return reg
 
+
 @pytest.fixture
 def sandbox():
     return Sandbox()
+
 
 class TestEntryDetection:
     def test_single_entry_node(self, registry, sandbox):
@@ -51,6 +57,7 @@ class TestEntryDetection:
         )
         with pytest.raises(ValueError, match="at least one entry node"):
             Parser.from_json(spec, registry, sandbox)
+
 
 class TestOutPorts:
     def test_default_port_is_out(self, registry, sandbox):
@@ -81,6 +88,7 @@ class TestOutPorts:
         graph = Parser.from_json(spec, registry, sandbox)
         assert graph.nodes["1"].out_ports == {"out": ["2", "3"]}
 
+
 class TestInSlotMap:
     def test_into_maps_source_to_slot(self, registry, sandbox):
         spec = _spec(
@@ -104,6 +112,7 @@ class TestInSlotMap:
         )
         graph = Parser.from_json(spec, registry, sandbox)
         assert graph.nodes["2"].in_slot_map == {}
+
 
 class TestInDegree:
     def test_node_with_no_incoming_defaults_to_one(self, registry, sandbox):

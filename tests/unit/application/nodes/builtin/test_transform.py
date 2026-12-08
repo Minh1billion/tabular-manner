@@ -1,5 +1,4 @@
 import polars as pl
-
 import pytest
 
 from tabular_manner.engine.application.nodes.builtin.transform import (
@@ -45,8 +44,10 @@ from tabular_manner.engine.application.nodes.builtin.transform import (
 )
 from tabular_manner.engine.domain.models.plan import Plan
 
+
 def _plan(data: dict) -> Plan:
     return Plan(handle=pl.LazyFrame(data))
+
 
 class TestSelect:
     def test_keeps_only_requested_columns(self):
@@ -65,6 +66,7 @@ class TestSelect:
         result, _ = node.forward(plan)
 
         assert result.history == ("sel",)
+
 
 class TestFillMean:
     def test_fills_nulls_with_column_mean(self):
@@ -94,6 +96,7 @@ class TestFillMean:
 
         assert result.history == ("fill",)
 
+
 class TestFillNull:
     def test_fills_nulls_with_given_value(self):
         node = FillNull(name="fill_null", columns=["a"], value=0)
@@ -114,6 +117,7 @@ class TestFillNull:
 
         assert collected["b"].to_list() == [None]
 
+
 class TestDropNulls:
     def test_drops_rows_with_null_in_subset(self):
         node = DropNulls(name="dropna", columns=["a"])
@@ -133,6 +137,7 @@ class TestDropNulls:
 
         assert collected.height == 1
 
+
 class TestDropDuplicates:
     def test_removes_duplicate_rows(self):
         node = DropDuplicates(name="dedupe")
@@ -147,6 +152,7 @@ class TestDropDuplicates:
         with pytest.raises(ValueError):
             DropDuplicates(name="dedupe", keep="bogus")
 
+
 class TestRename:
     def test_renames_columns(self):
         node = Rename(name="rn", mapping={"a": "renamed"})
@@ -159,6 +165,7 @@ class TestRename:
     def test_rejects_empty_mapping(self):
         with pytest.raises(ValueError):
             Rename(name="rn", mapping={})
+
 
 class TestSort:
     def test_sorts_ascending_by_default(self):
@@ -179,6 +186,7 @@ class TestSort:
 
         assert collected["a"].to_list() == [3, 2, 1]
 
+
 class TestCast:
     def test_casts_column_to_requested_dtype(self):
         node = Cast(name="cast", types={"a": "Float64"})
@@ -196,6 +204,7 @@ class TestCast:
         with pytest.raises(ValueError):
             Cast(name="cast", types={"a": "DataFrame"})
 
+
 class TestDrop:
     def test_removes_specified_columns(self):
         node = Drop(name="drop", columns=["b"])
@@ -205,6 +214,7 @@ class TestDrop:
 
         assert result.handle.collect_schema().names() == ["a"]
         assert port == "out"
+
 
 class TestLimit:
     def test_keeps_only_first_n_rows(self):
@@ -220,6 +230,7 @@ class TestLimit:
         with pytest.raises(ValueError):
             Limit(name="limit", n=-1)
 
+
 class TestHead:
     def test_keeps_only_first_n_rows(self):
         node = Head(name="head", n=2)
@@ -233,6 +244,7 @@ class TestHead:
     def test_rejects_negative_n(self):
         with pytest.raises(ValueError):
             Head(name="head", n=-1)
+
 
 class TestTail:
     def test_keeps_only_last_n_rows(self):
@@ -248,6 +260,7 @@ class TestTail:
         with pytest.raises(ValueError):
             Tail(name="tail", n=-1)
 
+
 class TestExplode:
     def test_explodes_list_column_into_rows(self):
         node = Explode(name="explode", columns=["a"])
@@ -259,6 +272,7 @@ class TestExplode:
         assert collected["a"].to_list() == [1, 2, 3]
         assert collected["b"].to_list() == ["x", "x", "y"]
         assert port == "out"
+
 
 class TestGroupBy:
     def test_aggregates_by_group(self):
@@ -278,6 +292,7 @@ class TestGroupBy:
     def test_rejects_unknown_aggregation(self):
         with pytest.raises(ValueError):
             GroupBy(name="grp", by=["b"], aggregations={"a": "bogus"})
+
 
 class TestLog:
     def test_applies_natural_log_by_default(self):
@@ -302,6 +317,7 @@ class TestLog:
         with pytest.raises(ValueError):
             Log(name="log", columns=["a"], base=0.0)
 
+
 class TestZScoreNormalize:
     def test_centers_and_scales_column(self):
         node = ZScoreNormalize(name="z", columns=["a"])
@@ -313,6 +329,7 @@ class TestZScoreNormalize:
         assert collected["a"].mean() == pytest.approx(0.0, abs=1e-9)
         assert port == "out"
 
+
 class TestMinMaxNormalize:
     def test_scales_column_to_zero_one_range(self):
         node = MinMaxNormalize(name="mm", columns=["a"])
@@ -323,6 +340,7 @@ class TestMinMaxNormalize:
 
         assert collected["a"].to_list() == [0.0, pytest.approx(1 / 3), pytest.approx(2 / 3), 1.0]
         assert port == "out"
+
 
 class TestFilter:
     def test_keeps_rows_matching_expression(self):
@@ -350,6 +368,7 @@ class TestFilter:
         with pytest.raises(TypeError):
             node.forward(plan)
 
+
 class TestDerive:
     def test_adds_computed_column(self):
         node = Derive(name="derive", column="doubled", expression="df.a * 2")
@@ -369,6 +388,7 @@ class TestDerive:
         with pytest.raises(ValueError):
             Derive(name="derive", column="x", expression="df.a.map_elements(pl.read_csv)")
 
+
 class TestAbs:
     def test_takes_absolute_value(self):
         node = Abs(name="abs", columns=["a"])
@@ -378,6 +398,7 @@ class TestAbs:
         collected = result.handle.collect()
 
         assert collected["a"].to_list() == [1, 2, 3]
+
 
 class TestRound:
     def test_rounds_to_given_decimals(self):
@@ -398,6 +419,7 @@ class TestRound:
 
         assert collected["a"].to_list() == [2.0]
 
+
 class TestClip:
     def test_clips_values_to_bounds(self):
         node = Clip(name="clip", columns=["a"], lower=-2.0, upper=2.0)
@@ -412,6 +434,7 @@ class TestClip:
         with pytest.raises(ValueError):
             Clip(name="clip", columns=["a"])
 
+
 class TestSqrt:
     def test_applies_square_root(self):
         node = Sqrt(name="sqrt", columns=["a"])
@@ -421,6 +444,7 @@ class TestSqrt:
         collected = result.handle.collect()
 
         assert collected["a"].to_list() == [2.0, 3.0]
+
 
 class TestPower:
     def test_raises_to_given_exponent(self):
@@ -432,6 +456,7 @@ class TestPower:
 
         assert collected["a"].to_list() == [4.0, 9.0]
 
+
 class TestFillForward:
     def test_fills_nulls_from_previous_value(self):
         node = FillForward(name="ffill", columns=["a"])
@@ -442,6 +467,7 @@ class TestFillForward:
 
         assert collected["a"].to_list() == [1, 1, 1, 4]
 
+
 class TestFillBackward:
     def test_fills_nulls_from_next_value(self):
         node = FillBackward(name="bfill", columns=["a"])
@@ -451,6 +477,7 @@ class TestFillBackward:
         collected = result.handle.collect()
 
         assert collected["a"].to_list() == [1, 4, 4, 4]
+
 
 class TestStrCase:
     def test_uppercases_text(self):
@@ -466,6 +493,7 @@ class TestStrCase:
         with pytest.raises(ValueError):
             StrCase(name="case", columns=["a"], case="bogus")
 
+
 class TestStrStrip:
     def test_strips_surrounding_whitespace(self):
         node = StrStrip(name="strip", columns=["a"])
@@ -476,6 +504,7 @@ class TestStrStrip:
 
         assert collected["a"].to_list() == ["hi"]
 
+
 class TestStrReplace:
     def test_replaces_all_matches(self):
         node = StrReplace(name="replace", columns=["a"], pattern="o", value="0")
@@ -485,6 +514,7 @@ class TestStrReplace:
         collected = result.handle.collect()
 
         assert collected["a"].to_list() == ["f00 bar"]
+
 
 class TestRank:
     def test_ranks_values_ascending(self):
@@ -500,6 +530,7 @@ class TestRank:
         with pytest.raises(ValueError):
             Rank(name="rank", columns=["a"], method="bogus")
 
+
 class TestCumulativeSum:
     def test_accumulates_values(self):
         node = CumulativeSum(name="cumsum", columns=["a"])
@@ -510,6 +541,7 @@ class TestCumulativeSum:
 
         assert collected["a"].to_list() == [1, 3, 6]
 
+
 class TestShift:
     def test_shifts_values_down_by_n(self):
         node = Shift(name="shift", columns=["a"], n=1)
@@ -519,6 +551,7 @@ class TestShift:
         collected = result.handle.collect()
 
         assert collected["a"].to_list() == [None, 1, 2]
+
 
 class TestAddRowIndex:
     def test_adds_incrementing_index_column(self):
@@ -539,6 +572,7 @@ class TestAddRowIndex:
 
         assert collected["row_id"].to_list() == [5, 6]
 
+
 class TestBin:
     def test_buckets_values_with_labels(self):
         node = Bin(name="bin", column="a", breaks=[10.0, 20.0], labels=["low", "mid", "high"])
@@ -553,6 +587,7 @@ class TestBin:
         with pytest.raises(ValueError):
             Bin(name="bin", column="a", breaks=[10.0], labels=["low"])
 
+
 class TestExtractRegex:
     def test_extracts_capture_group(self):
         node = ExtractRegex(name="extract", column="s", pattern=r"id-(\d+)")
@@ -563,6 +598,7 @@ class TestExtractRegex:
 
         assert collected["s_extracted"].to_list() == ["123", None]
 
+
 class TestParseDate:
     def test_parses_string_into_date(self):
         node = ParseDate(name="parse", columns=["d"], format="%Y-%m-%d")
@@ -572,6 +608,7 @@ class TestParseDate:
         collected = result.handle.collect()
 
         assert collected["d"].dtype == pl.Date
+
 
 class TestDatePart:
     def test_extracts_year_from_date(self):
@@ -587,6 +624,7 @@ class TestDatePart:
         with pytest.raises(ValueError):
             DatePart(name="part", column="d", part="bogus")
 
+
 class TestUnpivot:
     def test_melts_value_columns_into_rows(self):
         node = Unpivot(name="unpivot", index=["id"])
@@ -597,6 +635,7 @@ class TestUnpivot:
 
         assert collected["variable"].to_list() == ["x", "x", "y", "y"]
         assert collected["value"].to_list() == [10, 20, 100, 200]
+
 
 class TestMapValues:
     def test_replaces_mapped_values(self):

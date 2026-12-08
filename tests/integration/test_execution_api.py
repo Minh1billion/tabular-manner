@@ -7,6 +7,7 @@ from tabular_manner.engine.infrastructure.resource_storage.local_resource_storag
     LocalResourceStorageRepository,
 )
 
+
 @pytest.fixture
 def engine(tmp_path):
     storage_root = tmp_path / ".resource_storage"
@@ -14,6 +15,7 @@ def engine(tmp_path):
     resource_storage = ResourceStorage(repository=repository)
     resource_storage.save("raw", pl.DataFrame({"customer": ["a", "b"], "amount": [10.0, 20.0]}).lazy())
     return build_engine(storage_root=str(storage_root))
+
 
 def _simple_spec() -> dict:
     return {
@@ -24,8 +26,10 @@ def _simple_spec() -> dict:
         "connections": [{"from": "1", "to": "2"}],
     }
 
+
 def _events_by_name(events):
     return {e["event"] for e in events}
+
 
 class TestValidate:
     def test_valid_spec_yields_valid_event(self, engine):
@@ -70,6 +74,7 @@ class TestValidate:
         assert failed["node_id"] == "1"
         assert failed["node_type"] == "fetch_internal"
 
+
 class TestCompile:
     def test_compile_yields_compiled_event(self, engine):
         events = list(engine.execution._compile(_simple_spec()))
@@ -84,12 +89,14 @@ class TestCompile:
 
         assert "failed" in _events_by_name(events)
 
+
 class TestExecuteWithSpec:
     def test_execute_with_spec_compiles_and_runs(self, engine):
         events = list(engine.execution.execute(spec=_simple_spec()))
 
         completed = next(e for e in events if e["event"] == "completed")
         assert len(completed["data"]["leaves"]) == 1
+
 
 class TestExecuteWithExecutionId:
     def test_reuses_compiled_graph(self, engine):
@@ -112,6 +119,7 @@ class TestExecuteWithExecutionId:
 
         error = next(e for e in events if e["event"] == "failed")
         assert "Either" in error["error"]
+
 
 class TestExecuteCancel:
     def test_cancel_before_start_yields_cancelled_event(self, engine):
@@ -142,6 +150,7 @@ class TestExecuteCancel:
         events = list(engine.execution.execute(spec=_simple_spec(), cancel_check=lambda: False))
 
         assert "completed" in _events_by_name(events)
+
 
 class TestExecuteFailure:
     def test_node_failure_reports_node_id_and_type(self, engine):

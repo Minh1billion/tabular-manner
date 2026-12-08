@@ -4,6 +4,7 @@ import pytest
 from tabular_manner.engine.application.nodes.builtin.transform import Filter
 from tabular_manner.engine.domain.models.plan import Plan
 
+
 @pytest.mark.parametrize(
     "expression, expected",
     [

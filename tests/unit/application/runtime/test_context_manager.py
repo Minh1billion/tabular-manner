@@ -2,6 +2,7 @@ import pytest
 
 from tabular_manner.engine.application.runtime.context_manager import ContextManager
 
+
 class TestRegisterAndGet:
     def test_get_returns_registered_resource(self):
         manager = ContextManager()
@@ -23,6 +24,7 @@ class TestRegisterAndGet:
 
         with pytest.raises(ValueError, match="Resource not found: storage"):
             manager.get("storage")
+
 
 class TestInject:
     def test_binds_resources_into_node_operators(self):

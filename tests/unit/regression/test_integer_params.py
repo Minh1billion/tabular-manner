@@ -4,6 +4,7 @@ import pytest
 from tabular_manner.engine.application.nodes.builtin.transform import Bin, Clip, Log, Power
 from tabular_manner.engine.domain.models.plan import Plan
 
+
 @pytest.mark.parametrize(
     "operator_cls, params",
     [
@@ -19,6 +20,7 @@ def test_float_params_accept_integers(operator_cls, params):
     result, _ = operator_cls(**params).forward(plan)
 
     assert result.handle.collect().height == 3
+
 
 def test_float_params_reject_booleans():
     with pytest.raises(TypeError):

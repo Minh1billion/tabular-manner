@@ -7,15 +7,18 @@ import polars as pl
 
 from tabular_manner.engine import build_engine
 
+
 def _find_repo_root(marker: str = "pyproject.toml") -> Path:
     for p in Path(__file__).resolve().parents:
         if (p / marker).exists():
             return p
     raise FileNotFoundError(marker)
 
+
 project_root = _find_repo_root()
 
 BYTES_PER_ROW_ESTIMATE = 40  # rough estimate: customer (str) + amount (f64) + quantity (i64)
+
 
 def generate_dataframe(n_rows: int, null_ratio: float = 0.1, seed: int = 42) -> pl.DataFrame:
     rng = np.random.default_rng(seed)
@@ -29,14 +32,19 @@ def generate_dataframe(n_rows: int, null_ratio: float = 0.1, seed: int = 42) -> 
     amounts[null_mask_amount] = np.nan
     quantities[null_mask_quantity] = np.nan
 
-    return pl.DataFrame({
-        "customer": customers,
-        "amount": amounts,
-        "quantity": quantities,
-    }).with_columns([
-        pl.when(pl.col("amount").is_nan()).then(None).otherwise(pl.col("amount")).alias("amount"),
-        pl.when(pl.col("quantity").is_nan()).then(None).otherwise(pl.col("quantity")).alias("quantity"),
-    ])
+    return pl.DataFrame(
+        {
+            "customer": customers,
+            "amount": amounts,
+            "quantity": quantities,
+        }
+    ).with_columns(
+        [
+            pl.when(pl.col("amount").is_nan()).then(None).otherwise(pl.col("amount")).alias("amount"),
+            pl.when(pl.col("quantity").is_nan()).then(None).otherwise(pl.col("quantity")).alias("quantity"),
+        ]
+    )
+
 
 def rows_for_size_mb(size_mb: float) -> int:
     target_bytes = size_mb * 1024 * 1024
@@ -51,11 +59,19 @@ def parse_args():
 
     parser.add_argument("--key", type=str, default="raw", help="Resource storage key (default: 'raw').")
     parser.add_argument("--bucket", type=str, default=None, help="Optional bucket name.")
-    parser.add_argument("--null-ratio", type=float, default=0.1, help="Fraction of nulls per numeric column (default: 0.1).")
+    parser.add_argument(
+        "--null-ratio", type=float, default=0.1, help="Fraction of nulls per numeric column (default: 0.1)."
+    )
     parser.add_argument("--seed", type=int, default=42, help="Random seed (default: 42).")
-    parser.add_argument("--root", type=str, default=str(project_root / ".tm" / "resource_storage"), help="Local resource storage root dir.")
+    parser.add_argument(
+        "--root",
+        type=str,
+        default=str(project_root / ".tm" / "resource_storage"),
+        help="Local resource storage root dir.",
+    )
 
     return parser.parse_args()
+
 
 def main():
     args = parse_args()

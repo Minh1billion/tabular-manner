@@ -1,10 +1,11 @@
 import threading
 from collections import deque
+from collections.abc import Iterator
 from dataclasses import dataclass
-from typing import Iterator
 
 from ...domain.models.operator import Operator
 from ...domain.models.plan import Plan
+
 
 class NodeExecutionError(RuntimeError):
     def __init__(self, node_id: str, node_type: str, original: Exception):
@@ -12,6 +13,7 @@ class NodeExecutionError(RuntimeError):
         self.node_id = node_id
         self.node_type = node_type
         self.original = original
+
 
 @dataclass(frozen=True)
 class TraversalStep:
@@ -22,6 +24,7 @@ class TraversalStep:
     @property
     def is_leaf(self) -> bool:
         return not self.next_ids
+
 
 class Node:
     DEFAULT_EXECUTION_SCOPE = "__no_execution_id__"
@@ -73,6 +76,7 @@ class Node:
 
         result_plan, port = self.operator.forward_many(ordered_plans)
         yield {"kind": "result", "plan": result_plan, "next_ids": self.out_ports.get(port, [])}
+
 
 class Graph:
     ENTRY_SOURCE = "__entry__"

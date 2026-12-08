@@ -1,5 +1,5 @@
-import pyarrow.parquet as pq
 import polars as pl
+import pyarrow.parquet as pq
 import pytest
 
 from tabular_manner.engine.application.io.resource_storage import ResourceStorage
@@ -54,9 +54,7 @@ class TestPushParquetThreshold:
         assert pq.read_table(tmp_path / "out.parquet").num_rows == 5_000
 
     def test_empty_lazyframe_still_produces_valid_file(self, tmp_path, writer_factory):
-        node = PushParquet(
-            name="push", path=str(tmp_path / "out.parquet"), chunk_rows=1_000, progress_threshold_rows=0
-        )
+        node = PushParquet(name="push", path=str(tmp_path / "out.parquet"), chunk_rows=1_000, progress_threshold_rows=0)
         node.bind({"writer_factory": writer_factory})
 
         list(node.forward_streaming(_plan(pl.LazyFrame({"a": pl.Series("a", [], dtype=pl.Int64)}))))
@@ -67,9 +65,7 @@ class TestPushParquetThreshold:
 class TestPushParquetAtomicWrite:
     def test_cancel_mid_stream_leaves_no_partial_file_at_destination(self, tmp_path, writer_factory):
         target = tmp_path / "out.parquet"
-        node = PushParquet(
-            name="push", path=str(target), chunk_rows=1_000, progress_threshold_rows=100
-        )
+        node = PushParquet(name="push", path=str(target), chunk_rows=1_000, progress_threshold_rows=100)
         node.bind({"writer_factory": writer_factory})
 
         gen = node.forward_streaming(_plan(pl.LazyFrame({"a": range(5_000)})))
@@ -86,9 +82,7 @@ class TestPushParquetAtomicWrite:
         pl.LazyFrame({"a": [1, 2, 3]}).sink_parquet(str(target))
         original_bytes = target.read_bytes()
 
-        node = PushParquet(
-            name="push", path=str(target), chunk_rows=1_000, progress_threshold_rows=100
-        )
+        node = PushParquet(name="push", path=str(target), chunk_rows=1_000, progress_threshold_rows=100)
         node.bind({"writer_factory": writer_factory})
 
         gen = node.forward_streaming(_plan(pl.LazyFrame({"a": range(5_000)})))
@@ -100,9 +94,7 @@ class TestPushParquetAtomicWrite:
 
     def test_error_mid_stream_leaves_no_partial_file(self, tmp_path, writer_factory, monkeypatch):
         target = tmp_path / "out.parquet"
-        node = PushParquet(
-            name="push", path=str(target), chunk_rows=1_000, progress_threshold_rows=100
-        )
+        node = PushParquet(name="push", path=str(target), chunk_rows=1_000, progress_threshold_rows=100)
         node.bind({"writer_factory": writer_factory})
 
         real_collect_batches = pl.LazyFrame.collect_batches
@@ -125,9 +117,7 @@ class TestPushParquetAtomicWrite:
 class TestPushCsvChunkBoundaries:
     def test_header_written_once_across_multiple_batches(self, tmp_path, writer_factory):
         target = tmp_path / "out.csv"
-        node = PushCsv(
-            name="push", path=str(target), chunk_rows=1_000, progress_threshold_rows=100
-        )
+        node = PushCsv(name="push", path=str(target), chunk_rows=1_000, progress_threshold_rows=100)
         node.bind({"writer_factory": writer_factory})
 
         list(node.forward_streaming(_plan(pl.LazyFrame({"a": range(3_500)}))))

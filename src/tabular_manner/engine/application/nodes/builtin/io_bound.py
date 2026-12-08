@@ -1,12 +1,14 @@
-from typing import Any, Iterator
+from collections.abc import Iterator
+from typing import Any
 
 import polars as pl
 
 from ....domain.models import param_meta as pm
-from ....domain.models.plan import Plan
 from ....domain.models.operator import Operator
+from ....domain.models.plan import Plan
 from ....domain.models.schema import Schema
 from ..registry import NodeRegistry
+
 
 class SourceIO(Operator):
     optional = {"schema": (dict, None)}
@@ -26,6 +28,7 @@ class SourceIO(Operator):
 
     def _sample_schema(self) -> pl.Schema:
         return self._stream().collect_schema()
+
 
 class SinkIO(Operator):
     def _persist(self, lf: pl.LazyFrame) -> None:
@@ -50,6 +53,7 @@ class SinkIO(Operator):
     def infer_schema(self, input_schema: Schema) -> Schema:
         return input_schema
 
+
 @NodeRegistry.register("fetch_internal")
 class FetchInternal(SourceIO):
     label = "Fetch (Internal)"
@@ -64,6 +68,7 @@ class FetchInternal(SourceIO):
 
     def infer_schema(self) -> Schema:
         return Schema.from_polars(self._sample_schema())
+
 
 @NodeRegistry.register("fetch_csv")
 class FetchCsv(SourceIO):
@@ -83,6 +88,7 @@ class FetchCsv(SourceIO):
             encoding=self.encoding,
         )
 
+
 @NodeRegistry.register("fetch_parquet")
 class FetchParquet(SourceIO):
     label = "Fetch Parquet"
@@ -100,6 +106,7 @@ class FetchParquet(SourceIO):
             n_rows=self.n_rows,
         )
 
+
 @NodeRegistry.register("fetch_arrow")
 class FetchArrow(SourceIO):
     label = "Fetch Arrow"
@@ -110,6 +117,7 @@ class FetchArrow(SourceIO):
 
     def _stream(self) -> pl.LazyFrame:
         return self.reader_factory.read("file", path=self.path, format="arrow")
+
 
 @NodeRegistry.register("fetch_s3")
 class FetchS3(SourceIO):
@@ -133,6 +141,7 @@ class FetchS3(SourceIO):
             storage_options.setdefault("region", self.region)
 
         return getattr(pl, self._SCANNERS[self.format])(uri, storage_options=storage_options)
+
 
 @NodeRegistry.register("fetch_postgres")
 class FetchPostgres(SourceIO):
@@ -167,6 +176,7 @@ class FetchPostgres(SourceIO):
             partition_num=self.partition_num,
         ).sample_schema()
 
+
 @NodeRegistry.register("push_internal")
 class PushInternal(SinkIO):
     label = "Export (Internal)"
@@ -191,6 +201,7 @@ class PushInternal(SinkIO):
             chunk_size=self.chunk_rows,
             progress_threshold_rows=self.progress_threshold_rows,
         )
+
 
 @NodeRegistry.register("push_csv")
 class PushCsv(SinkIO):
@@ -224,6 +235,7 @@ class PushCsv(SinkIO):
             lf, chunk_size=self.chunk_rows, progress_threshold_rows=self.progress_threshold_rows
         )
 
+
 @NodeRegistry.register("push_parquet")
 class PushParquet(SinkIO):
     label = "Export Parquet"
@@ -242,6 +254,7 @@ class PushParquet(SinkIO):
             lf, chunk_size=self.chunk_rows, progress_threshold_rows=self.progress_threshold_rows
         )
 
+
 @NodeRegistry.register("push_arrow")
 class PushArrow(SinkIO):
     label = "Export Arrow"
@@ -259,6 +272,7 @@ class PushArrow(SinkIO):
         return adapter.execute_streaming(
             lf, chunk_size=self.chunk_rows, progress_threshold_rows=self.progress_threshold_rows
         )
+
 
 @NodeRegistry.register("push_postgres")
 class PushPostgres(SinkIO):

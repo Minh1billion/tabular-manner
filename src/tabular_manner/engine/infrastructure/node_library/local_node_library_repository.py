@@ -5,6 +5,7 @@ from pathlib import Path
 from ...application.ports.node_library_repository import NodeLibraryRepository
 from ...domain.models.custom_node import CustomNodeDefinition
 
+
 class LocalNodeLibraryRepository(NodeLibraryRepository):
     def __init__(self, root: str = ".tm", namespace: str = ""):
         self._root = Path(root).resolve()
@@ -50,7 +51,4 @@ class LocalNodeLibraryRepository(NodeLibraryRepository):
         bucket_dir = self._resolve_bucket_dir(bucket)
         if not bucket_dir.exists():
             return []
-        return [
-            CustomNodeDefinition(**json.loads(path.read_text()))
-            for path in sorted(bucket_dir.glob("*.json"))
-        ]
+        return [CustomNodeDefinition(**json.loads(path.read_text())) for path in sorted(bucket_dir.glob("*.json"))]

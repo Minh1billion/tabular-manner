@@ -5,6 +5,7 @@ import pytest
 
 from tabular_manner.engine.infrastructure.reader.database import DatabaseReaderAdapter
 
+
 class TestInit:
     def test_requires_table_or_query(self):
         with pytest.raises(ValueError, match="Either 'table' or 'query' must be provided"):
@@ -22,6 +23,7 @@ class TestInit:
         assert adapter.query == "SELECT 1"
         assert adapter.table is None
 
+
 class TestExecute:
     def test_builds_select_all_query_from_table(self):
         adapter = DatabaseReaderAdapter(dsn="postgresql://localhost/db", table="customers")
@@ -31,21 +33,25 @@ class TestExecute:
             result = adapter.execute()
 
         mocked.assert_called_once_with(
-            query="SELECT * FROM customers", uri="postgresql://localhost/db",
+            query="SELECT * FROM customers",
+            uri="postgresql://localhost/db",
         )
         assert isinstance(result, pl.LazyFrame)
         assert result.collect().to_dict(as_series=False) == {"a": [1, 2]}
 
     def test_prefers_explicit_query_over_table(self):
         adapter = DatabaseReaderAdapter(
-            dsn="postgresql://localhost/db", table="customers", query="SELECT id FROM customers",
+            dsn="postgresql://localhost/db",
+            table="customers",
+            query="SELECT id FROM customers",
         )
 
         with patch("polars.read_database_uri", return_value=pl.DataFrame({"id": [1]})) as mocked:
             adapter.execute()
 
         mocked.assert_called_once_with(
-            query="SELECT id FROM customers", uri="postgresql://localhost/db",
+            query="SELECT id FROM customers",
+            uri="postgresql://localhost/db",
         )
 
     def test_forwards_partition_kwargs_when_set(self):
@@ -76,6 +82,7 @@ class TestExecute:
         assert "partition_on" not in kwargs
         assert "partition_num" not in kwargs
 
+
 class TestSampleSchema:
     def test_wraps_table_query_with_limit_one(self):
         adapter = DatabaseReaderAdapter(dsn="postgresql://localhost/db", table="customers")
@@ -91,7 +98,8 @@ class TestSampleSchema:
 
     def test_wraps_explicit_query_with_limit_one(self):
         adapter = DatabaseReaderAdapter(
-            dsn="postgresql://localhost/db", query="SELECT id, name FROM customers WHERE active",
+            dsn="postgresql://localhost/db",
+            query="SELECT id, name FROM customers WHERE active",
         )
 
         with patch("polars.read_database_uri", return_value=pl.DataFrame({"id": [1], "name": ["x"]})) as mocked:
@@ -104,7 +112,10 @@ class TestSampleSchema:
 
     def test_does_not_forward_partition_kwargs(self):
         adapter = DatabaseReaderAdapter(
-            dsn="postgresql://localhost/db", table="customers", partition_on="id", partition_num=4,
+            dsn="postgresql://localhost/db",
+            table="customers",
+            partition_on="id",
+            partition_num=4,
         )
 
         with patch("polars.read_database_uri", return_value=pl.DataFrame({"id": [1]})) as mocked:

@@ -3,13 +3,15 @@ from unittest.mock import patch
 import polars as pl
 import pytest
 
-from tabular_manner.engine.application.nodes.builtin.io_bound import FetchCsv, FetchPostgres, SinkIO
 from tabular_manner.engine.application.io.reader_factory import ReaderFactory
+from tabular_manner.engine.application.nodes.builtin.io_bound import FetchCsv, FetchPostgres, SinkIO
 from tabular_manner.engine.domain.models.schema import Schema
+
 
 @pytest.fixture
 def reader_factory():
     return ReaderFactory()
+
 
 class TestFetchCsvDeclaredSchema:
     def test_declared_schema_skips_file_access(self):
@@ -30,10 +32,13 @@ class TestFetchCsvDeclaredSchema:
 
         assert result.fields == {"a": pl.Int64, "b": pl.String}
 
+
 class TestFetchPostgresSampleSchema:
     def test_declared_schema_skips_query_entirely(self):
         node = FetchPostgres(
-            name="fetch", dsn="postgresql://localhost/db", table="customers",
+            name="fetch",
+            dsn="postgresql://localhost/db",
+            table="customers",
             schema={"id": "Int64"},
         )
 
@@ -55,6 +60,7 @@ class TestFetchPostgresSampleSchema:
             uri="postgresql://localhost/db",
         )
         assert result.fields == {"id": pl.Int64}
+
 
 class TestSinkIOSchema:
     def test_passes_input_schema_through_unchanged(self):

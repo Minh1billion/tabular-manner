@@ -1,5 +1,6 @@
+from collections.abc import Iterator
 from datetime import datetime, timezone
-from typing import Any, Iterator
+from typing import Any
 
 import polars as pl
 
@@ -7,8 +8,10 @@ from ..application.io.reader_factory import ReaderFactory
 from ..application.io.resource_storage import ResourceStorage
 from ..application.io.writer_factory import WriterFactory
 
+
 def _event(name: str, **data: Any) -> dict[str, Any]:
     return {"event": name, "ts": datetime.now(timezone.utc).isoformat(), **data}
+
 
 class DataResource:
     def __init__(self, resource_storage: ResourceStorage, reader_factory: ReaderFactory, writer_factory: WriterFactory):
@@ -16,7 +19,14 @@ class DataResource:
         self._reader_factory = reader_factory
         self._writer_factory = writer_factory
 
-    def import_source(self, key: str, source_kind: str, source_params: dict[str, Any], bucket: str | None = None, overwrite: bool = False) -> Iterator[dict[str, Any]]:
+    def import_source(
+        self,
+        key: str,
+        source_kind: str,
+        source_params: dict[str, Any],
+        bucket: str | None = None,
+        overwrite: bool = False,
+    ) -> Iterator[dict[str, Any]]:
         try:
             yield _event("validating", key=key)
             if not key or not key.strip():
@@ -24,7 +34,9 @@ class DataResource:
 
             yield _event("checking_existing", key=key, bucket=bucket)
             if self.exists(key, bucket=bucket) and not overwrite:
-                raise ValueError(f"Resource '{key}' already exists in bucket '{bucket}'. Pass overwrite=True to replace it.")
+                raise ValueError(
+                    f"Resource '{key}' already exists in bucket '{bucket}'. Pass overwrite=True to replace it."
+                )
 
             yield _event("reading_source", source_kind=source_kind)
             lf = self._reader_factory.read(source_kind, **source_params)
@@ -40,11 +52,15 @@ class DataResource:
             yield _event("counting_rows", key=key)
             row_count = self._resource_storage.load(key, bucket=bucket).select(pl.len()).collect().item()
 
-            yield _event("completed", data={"key": key, "bucket": bucket, "columns": schema.names(), "row_count": row_count})
+            yield _event(
+                "completed", data={"key": key, "bucket": bucket, "columns": schema.names(), "row_count": row_count}
+            )
         except Exception as exc:
             yield _event("failed", error=str(exc))
 
-    def list(self, bucket: str | None = None, prefix: str | None = None, limit: int | None = None, offset: int = 0) -> Iterator[dict[str, Any]]:
+    def list(
+        self, bucket: str | None = None, prefix: str | None = None, limit: int | None = None, offset: int = 0
+    ) -> Iterator[dict[str, Any]]:
         try:
             yield _event("listing", bucket=bucket)
             keys = self._resource_storage.list(bucket=bucket)
@@ -75,7 +91,17 @@ class DataResource:
             yield _event("fetching_rows", offset=offset, limit=limit)
             page = lf.slice(offset, limit).collect(engine="streaming")
 
-            yield _event("completed", data={"key": key, "bucket": bucket, "row_count": total_row_count, "returned_rows": page.height, "offset": offset, "rows": page.to_dicts()})
+            yield _event(
+                "completed",
+                data={
+                    "key": key,
+                    "bucket": bucket,
+                    "row_count": total_row_count,
+                    "returned_rows": page.height,
+                    "offset": offset,
+                    "rows": page.to_dicts(),
+                },
+            )
         except Exception as exc:
             yield _event("failed", error=str(exc))
 
@@ -96,7 +122,9 @@ class DataResource:
         except Exception as exc:
             yield _event("failed", error=str(exc))
 
-    def export(self, key: str, writer_kind: str, writer_params: dict[str, Any], format: str = "csv", bucket: str | None = None) -> Iterator[dict[str, Any]]:
+    def export(
+        self, key: str, writer_kind: str, writer_params: dict[str, Any], format: str = "csv", bucket: str | None = None
+    ) -> Iterator[dict[str, Any]]:
         try:
             yield _event("loading", key=key, bucket=bucket)
             if not self.exists(key, bucket=bucket):

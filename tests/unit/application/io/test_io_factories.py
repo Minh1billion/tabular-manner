@@ -6,12 +6,14 @@ from tabular_manner.engine.application.io.writer_factory import WriterFactory
 from tabular_manner.engine.application.ports.reader_adapter import ReaderAdapter
 from tabular_manner.engine.application.ports.writer_adapter import WriterAdapter
 
+
 class _FakeReader(ReaderAdapter):
     def __init__(self, value: int):
         self.value = value
 
     def execute(self) -> pl.LazyFrame:
         return pl.LazyFrame({"value": [self.value]})
+
 
 class _FakeWriter(WriterAdapter):
     calls: list = []
@@ -21,6 +23,7 @@ class _FakeWriter(WriterAdapter):
 
     def execute(self, lf: pl.LazyFrame) -> None:
         _FakeWriter.calls.append((self.target, lf.collect().to_dict(as_series=False)))
+
 
 class TestReaderFactory:
     def test_defaults_include_file_and_database(self):
@@ -54,6 +57,7 @@ class TestReaderFactory:
         factory = ReaderFactory(adapters={"fake": _FakeReader})
 
         assert isinstance(factory.create("fake", value=1), _FakeReader)
+
 
 class TestWriterFactory:
     def test_defaults_include_file_and_database(self):

@@ -1,14 +1,16 @@
 import os
 import uuid
+from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any
 
 import polars as pl
 import pyarrow.parquet as pq
 
 from ...application.ports.resource_storage_repository import ResourceStorageRepository
 from ..atomic import atomic_path
+
 
 class LocalResourceStorageRepository(ResourceStorageRepository):
     supports_streaming_write = True

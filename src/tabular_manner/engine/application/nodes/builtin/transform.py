@@ -1,25 +1,35 @@
 import polars as pl
 
 from ....domain.models import param_meta as pm
-from ....domain.models.plan import Plan
 from ....domain.models.operator import Operator, SchemaStrategy
+from ....domain.models.plan import Plan
 from ....domain.models.schema import Schema
-from ..registry import NodeRegistry
 from ...runtime.expression_compiler import ExpressionCompiler
 from ...runtime.sandbox import Sandbox
+from ..registry import NodeRegistry
 
 AGG_FUNCS = ("sum", "mean", "min", "max", "count", "median", "std", "first", "last")
 KEEP_MODES = ("first", "last", "any", "none")
 CASE_MODES = ("upper", "lower", "title")
 RANK_METHODS = ("average", "min", "max", "dense", "ordinal", "random")
 DATE_PARTS = (
-    "year", "quarter", "month", "week", "weekday", "day",
-    "ordinal_day", "hour", "minute", "second",
+    "year",
+    "quarter",
+    "month",
+    "week",
+    "weekday",
+    "day",
+    "ordinal_day",
+    "hour",
+    "minute",
+    "second",
 )
+
 
 class _ColumnProxy:
     def __getattr__(self, name: str) -> pl.Expr:
         return pl.col(name)
+
 
 class Transform(Operator):
     def _apply(self, lf: pl.LazyFrame) -> pl.LazyFrame:
@@ -35,6 +45,7 @@ class Transform(Operator):
         applied = self._apply(input_schema.to_polars())
         return Schema.from_polars(applied.collect_schema())
 
+
 @NodeRegistry.register("select")
 class Select(Transform):
     label = "Select Columns"
@@ -45,6 +56,7 @@ class Select(Transform):
     def _apply(self, lf: pl.LazyFrame) -> pl.LazyFrame:
         return lf.select(self.columns)
 
+
 @NodeRegistry.register("drop")
 class Drop(Transform):
     label = "Drop Columns"
@@ -54,6 +66,7 @@ class Drop(Transform):
 
     def _apply(self, lf: pl.LazyFrame) -> pl.LazyFrame:
         return lf.drop(self.columns)
+
 
 @NodeRegistry.register("limit")
 class Limit(Transform):
@@ -70,6 +83,7 @@ class Limit(Transform):
     def _apply(self, lf: pl.LazyFrame) -> pl.LazyFrame:
         return lf.limit(self.n)
 
+
 @NodeRegistry.register("head")
 class Head(Transform):
     label = "Head Rows"
@@ -84,6 +98,7 @@ class Head(Transform):
 
     def _apply(self, lf: pl.LazyFrame) -> pl.LazyFrame:
         return lf.head(self.n)
+
 
 @NodeRegistry.register("tail")
 class Tail(Transform):
@@ -100,6 +115,7 @@ class Tail(Transform):
     def _apply(self, lf: pl.LazyFrame) -> pl.LazyFrame:
         return lf.tail(self.n)
 
+
 @NodeRegistry.register("explode")
 class Explode(Transform):
     label = "Explode Columns"
@@ -109,6 +125,7 @@ class Explode(Transform):
 
     def _apply(self, lf: pl.LazyFrame) -> pl.LazyFrame:
         return lf.explode(self.columns, empty_as_null=True)
+
 
 @NodeRegistry.register("group_by")
 class GroupBy(Transform):
@@ -130,9 +147,8 @@ class GroupBy(Transform):
                 raise ValueError(f"Unknown aggregation '{agg}' for column '{column}'")
 
     def _apply(self, lf: pl.LazyFrame) -> pl.LazyFrame:
-        return lf.group_by(self.by).agg(
-            getattr(pl.col(c), agg)().alias(c) for c, agg in self.aggregations.items()
-        )
+        return lf.group_by(self.by).agg(getattr(pl.col(c), agg)().alias(c) for c, agg in self.aggregations.items())
+
 
 @NodeRegistry.register("log")
 class Log(Transform):
@@ -149,9 +165,9 @@ class Log(Transform):
 
     def _apply(self, lf: pl.LazyFrame) -> pl.LazyFrame:
         return lf.with_columns(
-            pl.col(c).log(self.base) if self.base is not None else pl.col(c).log()
-            for c in self.columns
+            pl.col(c).log(self.base) if self.base is not None else pl.col(c).log() for c in self.columns
         )
+
 
 @NodeRegistry.register("zscore_normalize")
 class ZScoreNormalize(Transform):
@@ -161,9 +177,8 @@ class ZScoreNormalize(Transform):
     required = {"columns": (list, str)}
 
     def _apply(self, lf: pl.LazyFrame) -> pl.LazyFrame:
-        return lf.with_columns(
-            ((pl.col(c) - pl.col(c).mean()) / pl.col(c).std()).alias(c) for c in self.columns
-        )
+        return lf.with_columns(((pl.col(c) - pl.col(c).mean()) / pl.col(c).std()).alias(c) for c in self.columns)
+
 
 @NodeRegistry.register("minmax_normalize")
 class MinMaxNormalize(Transform):
@@ -174,9 +189,9 @@ class MinMaxNormalize(Transform):
 
     def _apply(self, lf: pl.LazyFrame) -> pl.LazyFrame:
         return lf.with_columns(
-            ((pl.col(c) - pl.col(c).min()) / (pl.col(c).max() - pl.col(c).min())).alias(c)
-            for c in self.columns
+            ((pl.col(c) - pl.col(c).min()) / (pl.col(c).max() - pl.col(c).min())).alias(c) for c in self.columns
         )
+
 
 @NodeRegistry.register("fill_mean")
 class FillMean(Transform):
@@ -186,9 +201,8 @@ class FillMean(Transform):
     required = {"columns": (list, str)}
 
     def _apply(self, lf: pl.LazyFrame) -> pl.LazyFrame:
-        return lf.with_columns(
-            pl.col(c).fill_null(strategy="mean") for c in self.columns
-        )
+        return lf.with_columns(pl.col(c).fill_null(strategy="mean") for c in self.columns)
+
 
 @NodeRegistry.register("fill_null")
 class FillNull(Transform):
@@ -199,9 +213,8 @@ class FillNull(Transform):
     allow_empty = ("value",)
 
     def _apply(self, lf: pl.LazyFrame) -> pl.LazyFrame:
-        return lf.with_columns(
-            pl.col(c).fill_null(self.value) for c in self.columns
-        )
+        return lf.with_columns(pl.col(c).fill_null(self.value) for c in self.columns)
+
 
 @NodeRegistry.register("drop_nulls")
 class DropNulls(Transform):
@@ -212,6 +225,7 @@ class DropNulls(Transform):
 
     def _apply(self, lf: pl.LazyFrame) -> pl.LazyFrame:
         return lf.drop_nulls(subset=self.columns)
+
 
 @NodeRegistry.register("drop_duplicates")
 class DropDuplicates(Transform):
@@ -227,6 +241,7 @@ class DropDuplicates(Transform):
 
     def _apply(self, lf: pl.LazyFrame) -> pl.LazyFrame:
         return lf.unique(subset=self.subset, keep=self.keep)
+
 
 @NodeRegistry.register("rename")
 class Rename(Transform):
@@ -245,6 +260,7 @@ class Rename(Transform):
     def _apply(self, lf: pl.LazyFrame) -> pl.LazyFrame:
         return lf.rename(self.mapping)
 
+
 @NodeRegistry.register("sort")
 class Sort(Transform):
     label = "Sort Rows"
@@ -255,6 +271,7 @@ class Sort(Transform):
 
     def _apply(self, lf: pl.LazyFrame) -> pl.LazyFrame:
         return lf.sort(self.by, descending=self.descending)
+
 
 @NodeRegistry.register("cast")
 class Cast(Transform):
@@ -275,9 +292,8 @@ class Cast(Transform):
                 raise ValueError(f"Unknown polars dtype '{dtype_name}'")
 
     def _apply(self, lf: pl.LazyFrame) -> pl.LazyFrame:
-        return lf.with_columns(
-            pl.col(c).cast(getattr(pl, t)) for c, t in self.types.items()
-        )
+        return lf.with_columns(pl.col(c).cast(getattr(pl, t)) for c, t in self.types.items())
+
 
 @NodeRegistry.register("abs")
 class Abs(Transform):
@@ -289,6 +305,7 @@ class Abs(Transform):
     def _apply(self, lf: pl.LazyFrame) -> pl.LazyFrame:
         return lf.with_columns(pl.col(c).abs() for c in self.columns)
 
+
 @NodeRegistry.register("round")
 class Round(Transform):
     label = "Round"
@@ -299,6 +316,7 @@ class Round(Transform):
 
     def _apply(self, lf: pl.LazyFrame) -> pl.LazyFrame:
         return lf.with_columns(pl.col(c).round(self.decimals) for c in self.columns)
+
 
 @NodeRegistry.register("clip")
 class Clip(Transform):
@@ -316,6 +334,7 @@ class Clip(Transform):
     def _apply(self, lf: pl.LazyFrame) -> pl.LazyFrame:
         return lf.with_columns(pl.col(c).clip(self.lower, self.upper) for c in self.columns)
 
+
 @NodeRegistry.register("sqrt")
 class Sqrt(Transform):
     label = "Square Root"
@@ -325,6 +344,7 @@ class Sqrt(Transform):
 
     def _apply(self, lf: pl.LazyFrame) -> pl.LazyFrame:
         return lf.with_columns(pl.col(c).sqrt() for c in self.columns)
+
 
 @NodeRegistry.register("power")
 class Power(Transform):
@@ -336,6 +356,7 @@ class Power(Transform):
     def _apply(self, lf: pl.LazyFrame) -> pl.LazyFrame:
         return lf.with_columns(pl.col(c).pow(self.exponent) for c in self.columns)
 
+
 @NodeRegistry.register("fill_forward")
 class FillForward(Transform):
     label = "Fill Missing (Forward)"
@@ -344,9 +365,8 @@ class FillForward(Transform):
     required = {"columns": (list, str)}
 
     def _apply(self, lf: pl.LazyFrame) -> pl.LazyFrame:
-        return lf.with_columns(
-            pl.col(c).fill_null(strategy="forward") for c in self.columns
-        )
+        return lf.with_columns(pl.col(c).fill_null(strategy="forward") for c in self.columns)
+
 
 @NodeRegistry.register("fill_backward")
 class FillBackward(Transform):
@@ -356,9 +376,8 @@ class FillBackward(Transform):
     required = {"columns": (list, str)}
 
     def _apply(self, lf: pl.LazyFrame) -> pl.LazyFrame:
-        return lf.with_columns(
-            pl.col(c).fill_null(strategy="backward") for c in self.columns
-        )
+        return lf.with_columns(pl.col(c).fill_null(strategy="backward") for c in self.columns)
+
 
 @NodeRegistry.register("str_case")
 class StrCase(Transform):
@@ -382,6 +401,7 @@ class StrCase(Transform):
     def _apply(self, lf: pl.LazyFrame) -> pl.LazyFrame:
         return lf.with_columns(self._column_expr(c) for c in self.columns)
 
+
 @NodeRegistry.register("str_strip")
 class StrStrip(Transform):
     label = "Strip Whitespace"
@@ -391,9 +411,8 @@ class StrStrip(Transform):
     optional = {"characters": (str, None)}
 
     def _apply(self, lf: pl.LazyFrame) -> pl.LazyFrame:
-        return lf.with_columns(
-            pl.col(c).str.strip_chars(self.characters) for c in self.columns
-        )
+        return lf.with_columns(pl.col(c).str.strip_chars(self.characters) for c in self.columns)
+
 
 @NodeRegistry.register("str_replace")
 class StrReplace(Transform):
@@ -406,9 +425,9 @@ class StrReplace(Transform):
 
     def _apply(self, lf: pl.LazyFrame) -> pl.LazyFrame:
         return lf.with_columns(
-            pl.col(c).str.replace_all(self.pattern, self.value, literal=self.literal)
-            for c in self.columns
+            pl.col(c).str.replace_all(self.pattern, self.value, literal=self.literal) for c in self.columns
         )
+
 
 @NodeRegistry.register("rank")
 class Rank(Transform):
@@ -426,9 +445,8 @@ class Rank(Transform):
             raise ValueError(f"'method' must be one of {sorted(self._ALLOWED_METHODS)}")
 
     def _apply(self, lf: pl.LazyFrame) -> pl.LazyFrame:
-        return lf.with_columns(
-            pl.col(c).rank(method=self.method, descending=self.descending) for c in self.columns
-        )
+        return lf.with_columns(pl.col(c).rank(method=self.method, descending=self.descending) for c in self.columns)
+
 
 @NodeRegistry.register("cumulative_sum")
 class CumulativeSum(Transform):
@@ -439,9 +457,8 @@ class CumulativeSum(Transform):
     optional = {"reverse": (bool, False)}
 
     def _apply(self, lf: pl.LazyFrame) -> pl.LazyFrame:
-        return lf.with_columns(
-            pl.col(c).cum_sum(reverse=self.reverse) for c in self.columns
-        )
+        return lf.with_columns(pl.col(c).cum_sum(reverse=self.reverse) for c in self.columns)
+
 
 @NodeRegistry.register("shift")
 class Shift(Transform):
@@ -453,6 +470,7 @@ class Shift(Transform):
     def _apply(self, lf: pl.LazyFrame) -> pl.LazyFrame:
         return lf.with_columns(pl.col(c).shift(self.n) for c in self.columns)
 
+
 @NodeRegistry.register("add_row_index")
 class AddRowIndex(Transform):
     label = "Add Row Index"
@@ -461,6 +479,7 @@ class AddRowIndex(Transform):
 
     def _apply(self, lf: pl.LazyFrame) -> pl.LazyFrame:
         return lf.with_row_index(name=self.index_name, offset=self.offset)
+
 
 @NodeRegistry.register("bin")
 class Bin(Transform):
@@ -479,9 +498,8 @@ class Bin(Transform):
 
     def _apply(self, lf: pl.LazyFrame) -> pl.LazyFrame:
         out_column = self.output_column or f"{self.column}_bin"
-        return lf.with_columns(
-            pl.col(self.column).cut(self.breaks, labels=self.labels).alias(out_column)
-        )
+        return lf.with_columns(pl.col(self.column).cut(self.breaks, labels=self.labels).alias(out_column))
+
 
 @NodeRegistry.register("extract_regex")
 class ExtractRegex(Transform):
@@ -493,9 +511,8 @@ class ExtractRegex(Transform):
 
     def _apply(self, lf: pl.LazyFrame) -> pl.LazyFrame:
         out_column = self.output_column or f"{self.column}_extracted"
-        return lf.with_columns(
-            pl.col(self.column).str.extract(self.pattern, self.group).alias(out_column)
-        )
+        return lf.with_columns(pl.col(self.column).str.extract(self.pattern, self.group).alias(out_column))
+
 
 @NodeRegistry.register("parse_date")
 class ParseDate(Transform):
@@ -506,9 +523,8 @@ class ParseDate(Transform):
     optional = {"format": (str, None)}
 
     def _apply(self, lf: pl.LazyFrame) -> pl.LazyFrame:
-        return lf.with_columns(
-            pl.col(c).str.to_date(self.format) for c in self.columns
-        )
+        return lf.with_columns(pl.col(c).str.to_date(self.format) for c in self.columns)
+
 
 @NodeRegistry.register("date_part")
 class DatePart(Transform):
@@ -527,9 +543,8 @@ class DatePart(Transform):
 
     def _apply(self, lf: pl.LazyFrame) -> pl.LazyFrame:
         out_column = self.output_column or f"{self.column}_{self.part}"
-        return lf.with_columns(
-            getattr(pl.col(self.column).dt, self.part)().alias(out_column)
-        )
+        return lf.with_columns(getattr(pl.col(self.column).dt, self.part)().alias(out_column))
+
 
 @NodeRegistry.register("unpivot")
 class Unpivot(Transform):
@@ -551,11 +566,16 @@ class Unpivot(Transform):
             value_name=self.value_name,
         )
 
+
 @NodeRegistry.register("map_values")
 class MapValues(Transform):
     label = "Map Values"
     category = "transform"
-    param_meta = {"column": pm.column(), "mapping": pm.mapping(pm.value_like("column"), pm.value_like("column")), "default": pm.value_like("column")}
+    param_meta = {
+        "column": pm.column(),
+        "mapping": pm.mapping(pm.value_like("column"), pm.value_like("column")),
+        "default": pm.value_like("column"),
+    }
     required = {"column": str, "mapping": dict}
     optional = {"default": (object, None)}
 
@@ -570,6 +590,7 @@ class MapValues(Transform):
         else:
             expr = pl.col(self.column).replace(self.mapping)
         return lf.with_columns(expr)
+
 
 class _ExpressionTransform(Transform):
     required = {"expression": str}
@@ -590,6 +611,7 @@ class _ExpressionTransform(Transform):
             raise TypeError("'expression' must evaluate to a polars Expr")
         return expr
 
+
 @NodeRegistry.register("filter")
 class Filter(_ExpressionTransform):
     label = "Filter Rows"
@@ -597,6 +619,7 @@ class Filter(_ExpressionTransform):
 
     def _apply(self, lf: pl.LazyFrame) -> pl.LazyFrame:
         return lf.filter(self._compile_expr())
+
 
 @NodeRegistry.register("derive")
 class Derive(_ExpressionTransform):

@@ -3,6 +3,7 @@ import polars as pl
 from ...application.ports.writer_adapter import WriterAdapter
 from ..s3.config import build_storage_options
 
+
 class S3WriterAdapter(WriterAdapter):
     _SUPPORTED_FORMATS = ("csv", "parquet", "arrow", "json")
 
@@ -21,10 +22,7 @@ class S3WriterAdapter(WriterAdapter):
         path_style: bool = True,
     ):
         if format not in self._SUPPORTED_FORMATS:
-            raise ValueError(
-                f"Unsupported file format '{format}'. "
-                f"Expected one of {self._SUPPORTED_FORMATS}."
-            )
+            raise ValueError(f"Unsupported file format '{format}'. Expected one of {self._SUPPORTED_FORMATS}.")
 
         self.path = f"s3://{bucket_name}/{key}"
         self.format = format

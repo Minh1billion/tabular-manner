@@ -1,17 +1,52 @@
 import ast
 
+
 class Sandbox:
     ALLOWED_AST_NODES = (
-        ast.Expression, ast.BoolOp, ast.And, ast.Or, ast.UnaryOp, ast.Not, ast.USub,
-        ast.BinOp, ast.Add, ast.Sub, ast.Mult, ast.Div, ast.Mod,
-        ast.Compare, ast.Eq, ast.NotEq, ast.Lt, ast.LtE, ast.Gt, ast.GtE,
-        ast.Attribute, ast.Name, ast.Load, ast.Constant, ast.Call,
+        ast.Expression,
+        ast.BoolOp,
+        ast.And,
+        ast.Or,
+        ast.UnaryOp,
+        ast.Not,
+        ast.USub,
+        ast.BinOp,
+        ast.Add,
+        ast.Sub,
+        ast.Mult,
+        ast.Div,
+        ast.Mod,
+        ast.Compare,
+        ast.Eq,
+        ast.NotEq,
+        ast.Lt,
+        ast.LtE,
+        ast.Gt,
+        ast.GtE,
+        ast.Attribute,
+        ast.Name,
+        ast.Load,
+        ast.Constant,
+        ast.Call,
     )
     DEFAULT_ALLOWED_PL_ATTRS = frozenset({"col", "lit", "when"})
-    DEFAULT_ALLOWED_CHAIN_ATTRS = frozenset({
-        "mean", "sum", "min", "max", "median", "std", "count", "len",
-        "first", "last", "when", "then", "otherwise",
-    })
+    DEFAULT_ALLOWED_CHAIN_ATTRS = frozenset(
+        {
+            "mean",
+            "sum",
+            "min",
+            "max",
+            "median",
+            "std",
+            "count",
+            "len",
+            "first",
+            "last",
+            "when",
+            "then",
+            "otherwise",
+        }
+    )
     DEFAULT_ALLOWED_NAMES = frozenset({"df", "pl"})
 
     def __init__(

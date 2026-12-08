@@ -3,6 +3,7 @@ import operator
 
 import polars as pl
 
+
 class ExpressionCompiler:
     BIN_OPS = {
         ast.Add: operator.add,
@@ -68,7 +69,7 @@ class ExpressionCompiler:
     def _eval_compare(self, node: ast.Compare, names: dict[str, object]) -> object:
         left = self._eval(node.left, names)
         result = None
-        for op, comparator in zip(node.ops, node.comparators):
+        for op, comparator in zip(node.ops, node.comparators, strict=True):
             right = self._eval(comparator, names)
             step = self.COMPARE_OPS[type(op)](left, right)
             result = step if result is None else self._combine(result, step, is_and=True)

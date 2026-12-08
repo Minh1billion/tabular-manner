@@ -2,6 +2,7 @@ import polars as pl
 
 from ...application.ports.reader_adapter import ReaderAdapter
 
+
 class DatabaseReaderAdapter(ReaderAdapter):
     def __init__(
         self,

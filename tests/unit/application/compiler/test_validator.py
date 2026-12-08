@@ -8,6 +8,7 @@ from tabular_manner.engine.application.runtime.sandbox import Sandbox
 from tabular_manner.engine.domain.models.operator import Operator
 from tabular_manner.engine.domain.models.schema import Schema
 
+
 class _NamedPortOperator(Operator):
     ports = ("true", "false")
 
@@ -17,17 +18,21 @@ class _NamedPortOperator(Operator):
     def infer_schema(self, input_schema=None):
         return Schema(fields={"a": pl.Int64})
 
+
 def _spec(nodes, connections):
     return {"nodes": nodes, "connections": connections}
 
+
 def _node(node_id, node_type="select", params=None):
     return {"id": node_id, "type": node_type, "name": node_id, "params": params or {"columns": ["a"]}}
+
 
 @pytest.fixture
 def validator():
     registry = NodeRegistry()
     registry.register_dynamic("named_port_op", _NamedPortOperator)
     return Validator(registry, Sandbox())
+
 
 class TestStructure:
     def test_missing_nodes_key_raises(self, validator):
@@ -43,6 +48,7 @@ class TestStructure:
         with pytest.raises(ValueError, match="Duplicate node ids"):
             validator.validate(spec)
 
+
 class TestNodeTypes:
     def test_unknown_node_type_raises(self, validator):
         spec = _spec([_node("1", "does_not_exist")], [])
@@ -56,6 +62,7 @@ class TestNodeTypes:
         assert excinfo.value.node_id == "1"
         assert excinfo.value.node_type == "does_not_exist"
 
+
 class TestConnections:
     def test_unknown_from_id_raises(self, validator):
         spec = _spec([_node("1", "fetch_internal", {"key": "raw"})], [{"from": "ghost", "to": "1"}])
@@ -67,6 +74,7 @@ class TestConnections:
         with pytest.raises(ValueError, match="unknown 'to' id"):
             validator.validate(spec)
 
+
 class TestEntry:
     def test_no_entry_node_raises(self, validator):
         spec = _spec(
@@ -75,6 +83,7 @@ class TestEntry:
         )
         with pytest.raises(ValueError, match="at least one entry node"):
             validator.validate(spec)
+
 
 class TestFanIn:
     def test_non_fan_in_node_with_multiple_incoming_raises(self, validator):
@@ -122,6 +131,7 @@ class TestFanIn:
         )
         validator.validate(spec)
 
+
 class TestPorts:
     def test_invalid_port_raises(self, validator):
         spec = _spec(
@@ -160,6 +170,7 @@ class TestPorts:
         assert excinfo.value.node_id == "1"
         assert excinfo.value.node_type == "named_port_op"
 
+
 class TestCycles:
     def test_self_loop_raises(self, validator):
         spec = _spec(
@@ -193,6 +204,7 @@ class TestCycles:
             [{"from": "1", "to": "2"}, {"from": "1", "to": "3"}],
         )
         validator.validate(spec)
+
 
 class TestSchema:
     def test_unknown_column_reference_raises_with_node_id(self, validator):

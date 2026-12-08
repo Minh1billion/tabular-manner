@@ -3,15 +3,19 @@ import pytest
 from tabular_manner.engine.domain.models.operator import Operator, SchemaStrategy
 from tabular_manner.engine.domain.models.plan import Plan
 
+
 class _Simple(Operator):
     required = {"columns": (list, str)}
     optional = {"limit": (int, 10)}
 
+
 class _NoParams(Operator):
     pass
 
+
 class _MultiPort(Operator):
     ports = ("true", "false")
+
 
 class TestOperatorValidation:
     def test_required_field_missing_raises(self):
@@ -50,6 +54,7 @@ class TestOperatorValidation:
         with pytest.raises(TypeError):
             _Simple(columns=["a", 1])
 
+
 class TestOperatorNaming:
     def test_name_defaults_to_type(self):
         op = _NoParams()
@@ -60,6 +65,7 @@ class TestOperatorNaming:
         op = _NoParams(name="custom")
         assert op.name == "custom"
 
+
 class TestOperatorPorts:
     def test_default_port_is_out(self):
         op = _NoParams()
@@ -68,6 +74,7 @@ class TestOperatorPorts:
     def test_custom_ports_override_default(self):
         op = _MultiPort()
         assert op.valid_ports() == ("true", "false")
+
 
 class TestOperatorBind:
     def test_bind_sets_attributes_from_context_keys(self):
@@ -89,6 +96,7 @@ class TestOperatorBind:
 
         assert not hasattr(op, "resource_storage")
 
+
 class TestOperatorForwardNotImplemented:
     def test_forward_raises_not_implemented(self):
         op = _NoParams()
@@ -100,9 +108,11 @@ class TestOperatorForwardNotImplemented:
         with pytest.raises(NotImplementedError):
             op.forward_many([])
 
+
 class TestOperatorSchemaContract:
     def test_declared_strategy_without_override_raises_at_class_definition(self):
         with pytest.raises(TypeError, match="declared_schema"):
+
             class _Bad(Operator):
                 schema_strategy = SchemaStrategy.DECLARED
 

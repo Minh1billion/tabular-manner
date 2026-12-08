@@ -1,7 +1,8 @@
 import os
 import uuid
+from collections.abc import Iterator
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any
 
 import polars as pl
 import pyarrow.ipc as ipc
@@ -9,6 +10,7 @@ import pyarrow.parquet as pq
 
 from ...application.ports.writer_adapter import WriterAdapter
 from ..atomic import atomic_path
+
 
 class FileWriterAdapter(WriterAdapter):
     _SUPPORTED_FORMATS = ("csv", "parquet", "arrow", "json")
@@ -22,10 +24,7 @@ class FileWriterAdapter(WriterAdapter):
         include_header: bool = True,
     ):
         if format not in self._SUPPORTED_FORMATS:
-            raise ValueError(
-                f"Unsupported file format '{format}'. "
-                f"Expected one of {self._SUPPORTED_FORMATS}."
-            )
+            raise ValueError(f"Unsupported file format '{format}'. Expected one of {self._SUPPORTED_FORMATS}.")
 
         self.path = path
         self.format = format

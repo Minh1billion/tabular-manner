@@ -2,8 +2,9 @@ import logging
 import threading
 import uuid
 from collections import OrderedDict
+from collections.abc import Callable, Iterator
 from datetime import datetime, timezone
-from typing import Any, Callable, Iterator
+from typing import Any
 
 import polars as pl
 
@@ -12,15 +13,17 @@ from ..application.compiler.parser import Parser
 from ..application.compiler.schema_inference import SchemaInferenceError
 from ..application.compiler.validator import NodeValidationError, Validator
 from ..application.nodes.custom_node_service import LibraryService
-from ..application.runtime.context_manager import ContextManager
 from ..application.nodes.registry import NodeRegistry, NodeRegistryProvider
+from ..application.runtime.context_manager import ContextManager
 from ..application.runtime.sandbox import Sandbox
 from ..domain.models.plan import Plan
 
 logger = logging.getLogger(__name__)
 
+
 def _event(name: str, **data: Any) -> dict[str, Any]:
     return {"event": name, "ts": datetime.now(timezone.utc).isoformat(), **data}
+
 
 def _failure_event(exc: Exception) -> dict[str, Any]:
     node_error_types = (NodeExecutionError, SchemaInferenceError, NodeValidationError)
@@ -34,6 +37,7 @@ def _failure_event(exc: Exception) -> dict[str, Any]:
         data["node_id"] = exc.node_id
         data["node_type"] = exc.node_type
     return _event("failed", **data)
+
 
 def _apply_default_bucket(spec: dict[str, Any], registry: NodeRegistry, bucket: str | None) -> dict[str, Any]:
     if bucket is None:
@@ -57,6 +61,7 @@ def _apply_default_bucket(spec: dict[str, Any], registry: NodeRegistry, bucket: 
 
     return {**spec, "nodes": nodes} if changed else spec
 
+
 class Execution:
     def __init__(
         self,
@@ -71,7 +76,7 @@ class Execution:
         self._sandbox = sandbox
         self._library_service = library_service
         self._max_cached_graphs = max_cached_graphs
-        self._graphs: "OrderedDict[str, Graph]" = OrderedDict()
+        self._graphs: OrderedDict[str, Graph] = OrderedDict()
         self._lock = threading.Lock()
 
     def _prepare(self, spec: dict[str, Any], bucket: str | None) -> tuple[NodeRegistry, dict[str, Any]]:
@@ -110,7 +115,10 @@ class Execution:
 
             execution_id = str(uuid.uuid4())
             self._remember(execution_id, graph)
-            yield _event("compiled", data={"execution_id": execution_id, "entries": list(graph.entry_ids), "node_count": len(graph.nodes)})
+            yield _event(
+                "compiled",
+                data={"execution_id": execution_id, "entries": list(graph.entry_ids), "node_count": len(graph.nodes)},
+            )
         except Exception as exc:
             yield _failure_event(exc)
 
@@ -160,7 +168,9 @@ class Execution:
                 raise ValueError(f"Unknown execution_id '{execution_id}'")
 
             if cancel_check is not None and cancel_check():
-                yield _event("cancelled", data={"execution_id": execution_id, "processed": 0, "total": len(graph.nodes)})
+                yield _event(
+                    "cancelled", data={"execution_id": execution_id, "processed": 0, "total": len(graph.nodes)}
+                )
                 self.discard(execution_id)
                 return
 
@@ -179,7 +189,9 @@ class Execution:
                 for kind, node_id, step in traversal:
                     if kind == "started":
                         if cancel_check is not None and cancel_check():
-                            yield _event("cancelled", data={"execution_id": execution_id, "processed": processed, "total": total})
+                            yield _event(
+                                "cancelled", data={"execution_id": execution_id, "processed": processed, "total": total}
+                            )
                             self.discard(execution_id)
                             return
 
@@ -188,7 +200,9 @@ class Execution:
 
                     if kind == "progress":
                         if cancel_check is not None and cancel_check():
-                            yield _event("cancelled", data={"execution_id": execution_id, "processed": processed, "total": total})
+                            yield _event(
+                                "cancelled", data={"execution_id": execution_id, "processed": processed, "total": total}
+                            )
                             self.discard(execution_id)
                             return
 
@@ -204,7 +218,11 @@ class Execution:
                     yield _event("node_completed", node_id=step.node_id, processed=processed, total=total)
 
                     if step.is_leaf:
-                        leaf = {"node_id": step.node_id, "history": list(step.plan.history), "columns": step.plan.handle.collect_schema().names()}
+                        leaf = {
+                            "node_id": step.node_id,
+                            "history": list(step.plan.history),
+                            "columns": step.plan.handle.collect_schema().names(),
+                        }
                         leaves.append(leaf)
                         yield _event("leaf_reached", **leaf)
             finally:

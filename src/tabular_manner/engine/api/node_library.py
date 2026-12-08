@@ -1,11 +1,14 @@
+from collections.abc import Iterator
 from datetime import datetime, timezone
-from typing import Any, Iterator
+from typing import Any
 
 from ..application.nodes.custom_node_service import LibraryService
 from ..domain.models.custom_node import CustomNodeDefinition
 
+
 def _event(name: str, **data: Any) -> dict[str, Any]:
     return {"event": name, "ts": datetime.now(timezone.utc).isoformat(), **data}
+
 
 def _serialize(definition: CustomNodeDefinition) -> dict[str, Any]:
     return {
@@ -14,6 +17,7 @@ def _serialize(definition: CustomNodeDefinition) -> dict[str, Any]:
         "created_at": definition.created_at,
         "expression": definition.expression,
     }
+
 
 class NodeLibrary:
     def __init__(self, service: LibraryService):

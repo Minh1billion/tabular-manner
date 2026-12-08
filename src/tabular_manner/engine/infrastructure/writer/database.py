@@ -2,6 +2,7 @@ import polars as pl
 
 from ...application.ports.writer_adapter import WriterAdapter
 
+
 class DatabaseWriterAdapter(WriterAdapter):
     _VALID_MODES = ("append", "replace", "fail")
 
@@ -12,10 +13,7 @@ class DatabaseWriterAdapter(WriterAdapter):
         if_table_exists: str = "append",
     ):
         if if_table_exists not in self._VALID_MODES:
-            raise ValueError(
-                f"Unsupported if_table_exists '{if_table_exists}'. "
-                f"Expected one of {self._VALID_MODES}."
-            )
+            raise ValueError(f"Unsupported if_table_exists '{if_table_exists}'. Expected one of {self._VALID_MODES}.")
 
         self.dsn = dsn
         self.table = table

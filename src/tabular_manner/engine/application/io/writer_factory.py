@@ -2,6 +2,7 @@ import polars as pl
 
 from ..ports.writer_adapter import WriterAdapter
 
+
 class WriterFactory:
     def __init__(self, adapters: dict[str, type[WriterAdapter]] | None = None):
         self._adapters: dict[str, type[WriterAdapter]] = dict(self._default_adapters())

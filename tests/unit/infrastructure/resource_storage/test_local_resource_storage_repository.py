@@ -6,9 +6,11 @@ from tabular_manner.engine.infrastructure.resource_storage.local_resource_storag
     LocalResourceStorageRepository,
 )
 
+
 @pytest.fixture
 def repository(tmp_path):
     return LocalResourceStorageRepository(root=str(tmp_path / ".resource_storage"))
+
 
 class TestResolveWritePath:
     def test_resolve_write_path_creates_bucket_dir(self, repository, tmp_path):
@@ -21,6 +23,7 @@ class TestResolveWritePath:
         path = repository.resolve_write_path(key="raw.parquet", bucket="team_a")
 
         assert Path(path).parent.name == "team_a"
+
 
 class TestGetObject:
     def test_get_object_raises_when_missing(self, repository):
@@ -35,6 +38,7 @@ class TestGetObject:
 
         assert result == str(path)
 
+
 class TestList:
     def test_list_empty_bucket_returns_empty(self, repository):
         assert repository.list() == []
@@ -44,6 +48,7 @@ class TestList:
         path.write_bytes(b"data")
 
         assert repository.list() == ["raw.parquet"]
+
 
 class TestDelete:
     def test_delete_removes_file(self, repository):
@@ -57,6 +62,7 @@ class TestDelete:
     def test_delete_missing_raises(self, repository):
         with pytest.raises(KeyError, match="No resource found"):
             repository.delete(key="ghost.parquet")
+
 
 class TestPathTraversalGuard:
     @pytest.mark.parametrize(

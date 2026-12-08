@@ -1,7 +1,8 @@
 import os
 import uuid
+from collections.abc import Iterator
 from contextlib import contextmanager
-from typing import Iterator
+
 
 @contextmanager
 def atomic_path(path: str) -> Iterator[str]:

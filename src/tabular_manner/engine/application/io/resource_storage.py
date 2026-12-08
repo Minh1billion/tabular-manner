@@ -1,8 +1,10 @@
-from typing import Any, Iterator
+from collections.abc import Iterator
+from typing import Any
 
 import polars as pl
 
 from ..ports.resource_storage_repository import ResourceStorageRepository
+
 
 class ResourceStorage:
     def __init__(self, repository: ResourceStorageRepository, bucket: str | None = None):
@@ -55,9 +57,7 @@ class ResourceStorage:
 
     def list(self, bucket: str | None = None) -> list[str]:
         entries = self._repository.list(bucket=bucket or self._bucket)
-        return sorted(
-            name[: -len(".parquet")] for name in entries if name.endswith(".parquet")
-        )
+        return sorted(name[: -len(".parquet")] for name in entries if name.endswith(".parquet"))
 
     def delete(self, key: str, bucket: str | None = None) -> None:
         self._repository.delete(key=f"{key}.parquet", bucket=bucket or self._bucket)

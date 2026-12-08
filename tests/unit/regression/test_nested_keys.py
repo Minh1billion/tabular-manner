@@ -2,6 +2,7 @@ import polars as pl
 
 from tabular_manner.engine import build_engine
 
+
 def test_nested_key_is_visible_after_import(tmp_path):
     source = tmp_path / "data.csv"
     pl.DataFrame({"a": [1]}).write_csv(source)

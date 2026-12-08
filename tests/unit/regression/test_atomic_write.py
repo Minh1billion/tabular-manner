@@ -5,6 +5,7 @@ from tabular_manner.engine import build_engine
 
 DATA = {"a": [1, 2, 3]}
 
+
 @pytest.mark.parametrize("fmt", ["csv", "parquet", "arrow"])
 def test_file_sink_can_overwrite_its_own_source(tmp_path, fmt):
     path = str(tmp_path / f"data.{fmt}")
@@ -23,6 +24,7 @@ def test_file_sink_can_overwrite_its_own_source(tmp_path, fmt):
     reader = {"csv": pl.read_csv, "parquet": pl.read_parquet, "arrow": pl.read_ipc}[fmt]
     assert events[-1]["event"] == "completed"
     assert reader(path).to_dict(as_series=False) == DATA
+
 
 def test_internal_sink_can_overwrite_its_own_source(tmp_path):
     engine = build_engine(storage_root=str(tmp_path))

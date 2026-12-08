@@ -1,5 +1,6 @@
 from ..ports.reader_adapter import ReaderAdapter
 
+
 class ReaderFactory:
     def __init__(self, adapters: dict[str, type[ReaderAdapter]] | None = None):
         self._adapters: dict[str, type[ReaderAdapter]] = dict(self._default_adapters())

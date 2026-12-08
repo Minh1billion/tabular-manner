@@ -7,6 +7,7 @@ from .application.io.writer_factory import WriterFactory
 from .application.storage.object_storage import ObjectStorage
 from .bootstrap import Engine, build_engine
 
+
 @dataclass(frozen=True)
 class EngineSettings:
     backend: str = "local"
@@ -22,6 +23,7 @@ class EngineSettings:
     max_cached_graphs: int = 128
     bucket_idle_ttl: timedelta | None = None
     warm_buckets: tuple[str, ...] = ()
+
 
 class EngineLifecycle:
     def __init__(self, settings: EngineSettings):

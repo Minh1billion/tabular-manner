@@ -5,15 +5,18 @@ from tabular_manner.engine.application.compiler.graph import Graph, Node, NodeEx
 from tabular_manner.engine.domain.models.operator import Operator
 from tabular_manner.engine.domain.models.plan import Plan
 
+
 class _Passthrough(Operator):
     default_port = "out"
 
     def forward(self, plan: Plan) -> tuple[Plan, str]:
         return plan.commit(plan.handle, step=self.name), self.default_port
 
+
 class _Failing(Operator):
     def forward(self, plan: Plan) -> tuple[Plan, str]:
         raise RuntimeError("boom")
+
 
 class _Concat(Operator):
     fan_in = True
@@ -25,11 +28,14 @@ class _Concat(Operator):
             merged_history += p.history
         return Plan(handle=plans[0].handle, history=merged_history + (self.name,)), self.default_port
 
+
 def _initial_plan() -> Plan:
     return Plan(handle=pl.LazyFrame({"a": [1]}), meta={"execution_id": "e1"})
 
+
 def _completed_steps(graph, initial_plan, **kwargs):
     return [step for kind, _, step in graph.traverse(initial_plan, **kwargs) if kind == "completed"]
+
 
 class TestLinearTraversal:
     def test_single_node_is_leaf(self):
@@ -55,6 +61,7 @@ class TestLinearTraversal:
         assert steps[1].is_leaf is True
         assert steps[1].plan.history == ("a", "b")
 
+
 class TestFanOut:
     def test_two_branches_both_reached(self):
         n1 = Node(id="1", operator=_Passthrough(name="a"))
@@ -67,6 +74,7 @@ class TestFanOut:
         leaf_ids = {s.node_id for s in steps if s.is_leaf}
 
         assert leaf_ids == {"2", "3"}
+
 
 class TestFanIn:
     def test_waits_for_all_inputs_before_forwarding(self):
@@ -85,6 +93,7 @@ class TestFanIn:
         assert set(leaves[0].plan.history[:-1]) == {"a", "b"}
         assert leaves[0].plan.history[-1] == "merge"
 
+
 class TestErrorHandling:
     def test_operator_exception_wrapped_in_node_execution_error(self):
         node = Node(id="1", operator=_Failing(name="boom"))
@@ -95,6 +104,7 @@ class TestErrorHandling:
 
         assert exc_info.value.node_id == "1"
         assert isinstance(exc_info.value.original, RuntimeError)
+
 
 class TestMaxSteps:
     def test_exceeding_max_steps_raises_runtime_error(self):

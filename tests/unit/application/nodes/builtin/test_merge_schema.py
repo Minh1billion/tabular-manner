@@ -19,6 +19,7 @@ from tabular_manner.engine.application.nodes.builtin.transform import (
 )
 from tabular_manner.engine.domain.models.schema import Schema
 
+
 class TestSelect:
     def test_infers_only_selected_columns(self):
         node = Select(name="sel", columns=["a"])
@@ -35,6 +36,7 @@ class TestSelect:
         with pytest.raises(pl.exceptions.PolarsError):
             node.infer_schema(schema)
 
+
 class TestRename:
     def test_infers_renamed_column(self):
         node = Rename(name="rn", mapping={"a": "renamed"})
@@ -44,6 +46,7 @@ class TestRename:
 
         assert result.names() == ["renamed", "b"]
 
+
 class TestCast:
     def test_infers_new_dtype(self):
         node = Cast(name="cast", types={"a": "Float64"})
@@ -52,6 +55,7 @@ class TestCast:
         result = node.infer_schema(schema)
 
         assert result.get("a") == pl.Float64
+
 
 class TestLog:
     def test_keeps_column_name_with_float_dtype(self):
@@ -70,6 +74,7 @@ class TestLog:
 
         assert result.get("a") == pl.Float64
 
+
 class TestGroupBy:
     def test_infers_group_and_aggregation_dtypes(self):
         node = GroupBy(name="gb", by=["b"], aggregations={"a": "sum"})
@@ -79,6 +84,7 @@ class TestGroupBy:
 
         assert result.get("b") == pl.String
         assert result.get("a") == pl.Int64
+
 
 class TestFilterAndDerive:
     def test_filter_preserves_schema(self):
@@ -97,6 +103,7 @@ class TestFilterAndDerive:
 
         assert result.get("c") == pl.Int64
 
+
 class TestRound:
     def test_preserves_float_dtype(self):
         node = Round(name="round", columns=["a"], decimals=1)
@@ -105,6 +112,7 @@ class TestRound:
         result = node.infer_schema(schema)
 
         assert result.get("a") == pl.Float64
+
 
 class TestBin:
     def test_adds_categorical_bin_column(self):
@@ -116,6 +124,7 @@ class TestBin:
         assert result.get("a") == pl.Int64
         assert result.get("a_bin") is not None
 
+
 class TestExtractRegex:
     def test_adds_extracted_string_column(self):
         node = ExtractRegex(name="extract", column="s", pattern=r"id-(\d+)")
@@ -124,6 +133,7 @@ class TestExtractRegex:
         result = node.infer_schema(schema)
 
         assert result.get("s_extracted") == pl.String
+
 
 class TestParseDate:
     def test_infers_date_dtype(self):
@@ -134,6 +144,7 @@ class TestParseDate:
 
         assert result.get("d") == pl.Date
 
+
 class TestDatePart:
     def test_adds_integer_part_column(self):
         node = DatePart(name="part", column="d", part="year")
@@ -142,6 +153,7 @@ class TestDatePart:
         result = node.infer_schema(schema)
 
         assert result.get("d_year") == pl.Int32
+
 
 class TestUnpivot:
     def test_infers_variable_value_columns(self):
@@ -152,6 +164,7 @@ class TestUnpivot:
 
         assert result.names() == ["id", "variable", "value"]
         assert result.get("value") == pl.Int64
+
 
 class TestMapValues:
     def test_preserves_column_dtype(self):
