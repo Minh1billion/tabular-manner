@@ -145,7 +145,7 @@ const API = {
     ],
     [
       "execute",
-      ["execution_id=None", "spec=None", "cancel_check=None"],
+      ["execution_id=None", "spec=None", "cancel_check=None", "track_progress=True"],
       "Compile and run. Pass a spec, or the id of one already compiled.",
       [
         "validating",

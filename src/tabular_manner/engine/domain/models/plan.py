@@ -13,5 +13,8 @@ class Plan:
     def commit(self, new_handle: pl.LazyFrame, step: str = "") -> "Plan":
         return replace(self, handle=new_handle, history=self.history + (step,))
 
+    def with_handle(self, new_handle: pl.LazyFrame) -> "Plan":
+        return replace(self, handle=new_handle)
+
     def with_meta(self, **kwargs) -> "Plan":
         return replace(self, meta={**self.meta, **kwargs})

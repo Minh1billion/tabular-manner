@@ -24,9 +24,9 @@ class ResourceStorage:
         chunk_size: int = CHUNK_ROWS,
         estimate_total: bool = True,
         progress_threshold_rows: int | None = PROGRESS_THRESHOLD_ROWS,
+        total: int | None = None,
     ) -> Iterator[dict[str, Any]]:
-        total: int | None = None
-        if estimate_total or not getattr(self._repository, "supports_streaming_write", False):
+        if total is None and (estimate_total or not getattr(self._repository, "supports_streaming_write", False)):
             try:
                 total = lf.select(pl.len()).collect().item()
             except Exception:
