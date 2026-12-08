@@ -1,6 +1,6 @@
 [project]
 name = "tabular-manner"
-version = "0.2.0"
+version = "0.2.1"
 description = "A low-code platform for designing data processing workflows using a graph-based model."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -11,6 +11,9 @@ dependencies = [
     "numpy",
     "pyarrow",
 ]
+
+[project.optional-dependencies]
+postgres = ["connectorx", "pandas", "sqlalchemy", "psycopg[binary]", "psycopg2-binary"]
 
 [project.urls]
 Repository = "https://github.com/Minh1billion/tabular-manner"
