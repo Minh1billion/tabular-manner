@@ -222,12 +222,14 @@ class TestRunProgress:
         assert sink_totals == {1_000_000}
         assert pl.read_parquet(tmp_path / "out.parquet").height == 1_000_000
 
-    def test_first_progress_is_partial(self, big_engine, tmp_path):
+    def test_sink_reports_partial_progress_in_chunks(self, big_engine, tmp_path):
         events = list(big_engine.execution.execute(spec=self._spec(tmp_path)))
 
-        first = next(e for e in events if e["event"] == "node_progress" and e["node_id"] == "1")
+        sink = [e for e in events if e["event"] == "node_progress" and e["node_id"] == "3"]
 
-        assert 0 < first["rows_processed"] < 2_000_000
+        assert len(sink) > 1
+        assert 0 < sink[0]["rows_processed"] < sink[0]["rows_total"]
+        assert sink[-1]["rows_processed"] == sink[-1]["rows_total"]
 
     def test_completion_order_and_counters(self, big_engine, tmp_path):
         events = list(big_engine.execution.execute(spec=self._spec(tmp_path)))
