@@ -1,10 +1,11 @@
 import polars as pl
 
+from ...application.io.defaults import FILE_FORMATS
 from ...application.ports.reader_adapter import ReaderAdapter
 
 
 class FileReaderAdapter(ReaderAdapter):
-    _SUPPORTED_FORMATS = ("csv", "parquet", "arrow", "json")
+    _SUPPORTED_FORMATS = FILE_FORMATS
 
     def __init__(
         self,

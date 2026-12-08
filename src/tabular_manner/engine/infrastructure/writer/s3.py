@@ -1,11 +1,12 @@
 import polars as pl
 
+from ...application.io.defaults import FILE_FORMATS
 from ...application.ports.writer_adapter import WriterAdapter
 from ..s3.config import build_storage_options
 
 
 class S3WriterAdapter(WriterAdapter):
-    _SUPPORTED_FORMATS = ("csv", "parquet", "arrow", "json")
+    _SUPPORTED_FORMATS = FILE_FORMATS
 
     def __init__(
         self,

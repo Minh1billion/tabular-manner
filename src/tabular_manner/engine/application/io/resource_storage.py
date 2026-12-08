@@ -4,6 +4,7 @@ from typing import Any
 import polars as pl
 
 from ..ports.resource_storage_repository import ResourceStorageRepository
+from .defaults import CHUNK_ROWS, PROGRESS_THRESHOLD_ROWS
 
 
 class ResourceStorage:
@@ -20,9 +21,9 @@ class ResourceStorage:
         key: str,
         lf: pl.LazyFrame,
         bucket: str | None = None,
-        chunk_size: int = 100_000,
+        chunk_size: int = CHUNK_ROWS,
         estimate_total: bool = True,
-        progress_threshold_rows: int | None = 500_000,
+        progress_threshold_rows: int | None = PROGRESS_THRESHOLD_ROWS,
     ) -> Iterator[dict[str, Any]]:
         total: int | None = None
         if estimate_total or not getattr(self._repository, "supports_streaming_write", False):
