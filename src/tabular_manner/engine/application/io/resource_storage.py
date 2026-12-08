@@ -10,11 +10,8 @@ class ResourceStorage:
         self._bucket = bucket
 
     def save(self, key: str, lf: pl.LazyFrame, bucket: str | None = None) -> None:
-        path = self._repository.resolve_write_path(
-            key=f"{key}.parquet",
-            bucket=bucket or self._bucket,
-        )
-        lf.sink_parquet(path, mkdir=True, storage_options=self._repository.storage_options)
+        with self._repository.write_target(key=f"{key}.parquet", bucket=bucket or self._bucket) as path:
+            lf.sink_parquet(path, mkdir=True, storage_options=self._repository.storage_options)
 
     def save_streaming(
         self,

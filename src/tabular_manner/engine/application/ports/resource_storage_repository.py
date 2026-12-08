@@ -1,3 +1,4 @@
+from contextlib import contextmanager
 from typing import Any, Iterator, Protocol
 
 import polars as pl
@@ -11,6 +12,10 @@ class ResourceStorageRepository(Protocol):
 
     def resolve_write_path(self, key: str, bucket: str | None = None) -> str:
         ...
+
+    @contextmanager
+    def write_target(self, key: str, bucket: str | None = None) -> Iterator[str]:
+        yield self.resolve_write_path(key, bucket)
 
     def save_streaming(
         self,

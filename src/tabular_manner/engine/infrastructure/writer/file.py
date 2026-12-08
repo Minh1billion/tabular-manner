@@ -8,6 +8,7 @@ import pyarrow.ipc as ipc
 import pyarrow.parquet as pq
 
 from ...application.ports.writer_adapter import WriterAdapter
+from ..atomic import atomic_path
 
 class FileWriterAdapter(WriterAdapter):
     _SUPPORTED_FORMATS = ("csv", "parquet", "arrow", "json")
@@ -32,14 +33,18 @@ class FileWriterAdapter(WriterAdapter):
         self.include_header = include_header
 
     def execute(self, lf: pl.LazyFrame) -> None:
+        with atomic_path(self.path) as target:
+            self._sink(lf, target)
+
+    def _sink(self, lf: pl.LazyFrame, target: str) -> None:
         if self.format == "csv":
-            lf.sink_csv(self.path, separator=self.separator, include_header=self.include_header, mkdir=True)
+            lf.sink_csv(target, separator=self.separator, include_header=self.include_header, mkdir=True)
         elif self.format == "parquet":
-            lf.sink_parquet(self.path, mkdir=True)
+            lf.sink_parquet(target, mkdir=True)
         elif self.format == "arrow":
-            lf.sink_ipc(self.path, mkdir=True)
+            lf.sink_ipc(target, mkdir=True)
         elif self.format == "json":
-            lf.sink_ndjson(self.path, mkdir=True)
+            lf.sink_ndjson(target, mkdir=True)
         else:  # pragma: no cover - guarded in __init__
             raise ValueError(f"Unsupported file format '{self.format}'.")
 
