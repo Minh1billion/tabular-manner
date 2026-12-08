@@ -587,11 +587,67 @@ dialog::backdrop {
   background: var(--surface);
   color: var(--ink);
 }
-.dt .chg {
-  background: var(--tint);
+.add,
+.dt th.add {
+  background: #d7f2df;
 }
-.dt th.chg {
-  background: var(--tint-2);
+.mod,
+.dt th.mod {
+  background: #fdecc0;
+}
+.del,
+.dt th.del,
+.dt tr.del td {
+  background: #fbe0de;
+  color: #9b3b33;
+  text-decoration: line-through;
+}
+.key,
+.dt th.key {
+  background: #dce8fb;
+}
+.dt th.add::before {
+  content: "+ ";
+}
+.dt th.del::before,
+.dt tr.del td:first-child::before {
+  content: "− ";
+}
+.g0 {
+  --g: #2f7ed8;
+}
+.g1 {
+  --g: #d9822b;
+}
+.g2 {
+  --g: #8a55c2;
+}
+.g3 {
+  --g: #17a672;
+}
+.dt tr[class^="g"] td {
+  background-color: color-mix(in srgb, var(--g) 13%, transparent);
+}
+.dt tr[class^="g"] td:first-child {
+  box-shadow: inset 4px 0 var(--g);
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--slate);
+}
+.legend i {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  margin-right: 6px;
+  border: 1px solid var(--line);
+}
+.legend i[class^="g"] {
+  background: var(--g);
 }
 .dt .nul {
   color: var(--muted);
@@ -699,4 +755,14 @@ header .btn.gh {
 }
 header .btn.gh svg {
   flex: none;
+}
+pre .tnode {
+  color: #ffffff;
+  font-weight: 700;
+}
+pre .tcol {
+  color: #ff9ec4;
+}
+pre .top {
+  color: #ffd35c;
 }
