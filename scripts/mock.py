@@ -59,7 +59,7 @@ def main() -> None:
         print(f"No pipeline JSON files found in {samples_dir}")
         return
 
-    engine: Engine = build_engine(storage_root=str(project_root / ".tm" / "resource_storage"))
+    engine: Engine = build_engine(storage_root=str(project_root / ".tm"))
     for pipeline_path in pipeline_paths:
         run_mock(engine.execution, pipeline_path)
 

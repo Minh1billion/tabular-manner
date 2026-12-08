@@ -66,7 +66,7 @@ def parse_args():
     parser.add_argument(
         "--root",
         type=str,
-        default=str(project_root / ".tm" / "resource_storage"),
+        default=str(project_root / ".tm"),
         help="Local resource storage root dir.",
     )
 

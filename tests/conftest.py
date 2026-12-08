@@ -69,7 +69,7 @@ def _seed_cleaned_mid() -> None:
 
 @pytest.fixture(scope="session", autouse=True)
 def seeded_resource_storage():
-    """Make `.tm/resource_storage` self-sufficient before any test runs.
+    """Make `.tm` self-sufficient before any test runs.
 
     Seeds the "raw" and "cleaned_mid" resources and pre-runs the pipelines
     that other sample pipelines depend on, so the suite passes on a
