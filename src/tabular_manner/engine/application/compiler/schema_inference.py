@@ -1,6 +1,9 @@
 from collections import deque
+from collections.abc import Callable
 
+from ...domain.models.operator import Operator
 from ...domain.models.schema import Schema
+from .fan_in import collect_fan_in
 from .graph import Graph
 
 
@@ -13,7 +16,11 @@ class SchemaInferenceError(RuntimeError):
 
 
 class SchemaInference:
-    def infer(self, graph: Graph) -> dict[str, Schema]:
+    def infer(
+        self,
+        graph: Graph,
+        on_error: Callable[[SchemaInferenceError, Operator], None] | None = None,
+    ) -> dict[str, Schema]:
         schemas: dict[str, Schema] = {}
         pending: dict[str, dict[str, list[Schema]]] = {}
         frontier: deque[tuple[str, str, Schema | None]] = deque(
@@ -31,20 +38,20 @@ class SchemaInference:
                         operator.infer_schema() if incoming_schema is None else operator.infer_schema(incoming_schema)
                     )
                 else:
-                    bucket = pending.setdefault(node_id, {})
-                    bucket.setdefault(source_id, []).append(incoming_schema)
-                    if sum(map(len, bucket.values())) < node.in_degree:
+                    arrivals = pending.setdefault(node_id, {})
+                    ordered = collect_fan_in(
+                        arrivals, source_id, incoming_schema, node.in_degree, operator.in_ports, node.in_slot_map
+                    )
+                    if ordered is None:
                         continue
-                    if operator.in_ports is not None:
-                        ordered = [bucket[node.in_slot_map[slot]][0] for slot in operator.in_ports]
-                    else:
-                        ordered = [item for key in sorted(bucket) for item in bucket[key]]
                     del pending[node_id]
                     schema = operator.infer_schema_many(ordered)
-            except SchemaInferenceError:
-                raise
             except Exception as exc:
-                raise SchemaInferenceError(node_id, operator.type, exc) from exc
+                error = SchemaInferenceError(node_id, operator.type, exc)
+                if on_error is None:
+                    raise error from exc
+                on_error(error, operator)
+                continue
 
             schemas[node_id] = schema
             for next_ids in node.out_ports.values():

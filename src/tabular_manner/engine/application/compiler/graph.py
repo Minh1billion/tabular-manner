@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 from ...domain.models.operator import Operator
 from ...domain.models.plan import Plan
+from .fan_in import collect_fan_in
 
 
 class NodeExecutionError(RuntimeError):
@@ -63,15 +64,12 @@ class Node:
         execution_id = plan.meta.get("execution_id", self.DEFAULT_EXECUTION_SCOPE)
 
         with self._pending_lock:
-            bucket = self._pending.setdefault(execution_id, {})
-            bucket.setdefault(source_id, []).append(plan)
-            if sum(map(len, bucket.values())) < self.in_degree:
+            arrivals = self._pending.setdefault(execution_id, {})
+            ordered_plans = collect_fan_in(
+                arrivals, source_id, plan, self.in_degree, self.operator.in_ports, self.in_slot_map
+            )
+            if ordered_plans is None:
                 return
-
-            if self.operator.in_ports is not None:
-                ordered_plans = [bucket[self.in_slot_map[slot]][0] for slot in self.operator.in_ports]
-            else:
-                ordered_plans = [item for key in sorted(bucket) for item in bucket[key]]
             del self._pending[execution_id]
 
         result_plan, port = self.operator.forward_many(ordered_plans)

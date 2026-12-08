@@ -1,12 +1,13 @@
 from collections import deque
 from types import SimpleNamespace
 
+from ...domain.models.operator import Operator
 from ...domain.models.schema import Schema
 from ..nodes.registry import NodeRegistry
 from ..runtime.sandbox import Sandbox
 from .graph import Graph
 from .parser import Parser
-from .schema_inference import SchemaInferenceError
+from .schema_inference import SchemaInference, SchemaInferenceError
 
 
 class NodeValidationError(ValueError):
@@ -229,53 +230,21 @@ class Validator:
         return errors
 
     def _infer_schema_errors(self, graph: Graph) -> list[dict]:
-        pending: dict[str, dict[str, list[object]]] = {}
-        failed: set[str] = set()
         errors: list[dict] = []
-        frontier = deque((entry_id, Graph.ENTRY_SOURCE, None) for entry_id in graph.entry_ids)
 
-        while frontier:
-            node_id, source_id, incoming_schema = frontier.popleft()
-            if node_id in failed:
-                continue
-            node = graph.nodes[node_id]
-            operator = node.operator
+        def collect(error: SchemaInferenceError, operator: Operator) -> None:
+            if self.context_manager is None and operator.context:
+                return
+            errors.append(
+                {
+                    "node_id": error.node_id,
+                    "node_type": error.node_type,
+                    "message": str(error),
+                    "exception": error,
+                }
+            )
 
-            try:
-                if not operator.fan_in:
-                    schema = (
-                        operator.infer_schema() if incoming_schema is None else operator.infer_schema(incoming_schema)
-                    )
-                else:
-                    bucket = pending.setdefault(node_id, {})
-                    bucket.setdefault(source_id, []).append(incoming_schema)
-                    if sum(map(len, bucket.values())) < node.in_degree:
-                        continue
-                    if operator.in_ports is not None:
-                        ordered = [bucket[node.in_slot_map[slot]][0] for slot in operator.in_ports]
-                    else:
-                        ordered = [item for key in sorted(bucket) for item in bucket[key]]
-                    del pending[node_id]
-                    schema = operator.infer_schema_many(ordered)
-            except Exception as exc:
-                schema_error = SchemaInferenceError(node_id, operator.type, exc)
-                failed.add(node_id)
-                if self.context_manager is None and operator.context:
-                    continue
-                errors.append(
-                    {
-                        "node_id": node_id,
-                        "node_type": operator.type,
-                        "message": str(schema_error),
-                        "exception": schema_error,
-                    }
-                )
-                continue
-
-            for next_ids in node.out_ports.values():
-                for next_id in next_ids:
-                    frontier.append((next_id, node_id, schema))
-
+        SchemaInference().infer(graph, on_error=collect)
         return errors
 
     def _check_structure(self, spec: dict) -> None:
