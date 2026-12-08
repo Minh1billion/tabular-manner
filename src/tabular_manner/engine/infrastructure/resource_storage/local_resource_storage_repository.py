@@ -1,5 +1,6 @@
 import os
 import uuid
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Iterator
 
@@ -7,6 +8,7 @@ import polars as pl
 import pyarrow.parquet as pq
 
 from ...application.ports.resource_storage_repository import ResourceStorageRepository
+from ..atomic import atomic_path
 
 class LocalResourceStorageRepository(ResourceStorageRepository):
     supports_streaming_write = True
@@ -45,6 +47,11 @@ class LocalResourceStorageRepository(ResourceStorageRepository):
         path.parent.mkdir(parents=True, exist_ok=True)
         return str(path)
 
+    @contextmanager
+    def write_target(self, key: str, bucket: str | None = None) -> Iterator[str]:
+        with atomic_path(self.resolve_write_path(key, bucket)) as path:
+            yield path
+
     def save_streaming(
         self,
         key: str,
@@ -78,7 +85,8 @@ class LocalResourceStorageRepository(ResourceStorageRepository):
                 writer.close()
             if not wrote_any_batch:
                 tmp_path.unlink(missing_ok=True)
-                lf.sink_parquet(str(path), mkdir=True)
+                with atomic_path(str(path)) as target:
+                    lf.sink_parquet(target, mkdir=True)
             else:
                 os.replace(tmp_path, path)
 
@@ -92,7 +100,7 @@ class LocalResourceStorageRepository(ResourceStorageRepository):
         target_dir = self._resolve_bucket_dir(bucket)
         if not target_dir.exists():
             return []
-        return sorted(p.name for p in target_dir.iterdir() if p.is_file())
+        return sorted(p.relative_to(target_dir).as_posix() for p in target_dir.rglob("*") if p.is_file())
 
     def delete(self, key: str, bucket: str | None = None) -> None:
         path = self._resolve_object_path(key, bucket)

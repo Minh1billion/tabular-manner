@@ -68,7 +68,7 @@ class TestValidate:
         failed = next(e for e in events if e["event"] == "failed")
 
         assert failed["node_id"] == "1"
-        assert failed["node_type"] == "fetchinternal"
+        assert failed["node_type"] == "fetch_internal"
 
 class TestCompile:
     def test_compile_yields_compiled_event(self, engine):
@@ -154,4 +154,4 @@ class TestExecuteFailure:
         error = next(e for e in events if e["event"] == "failed")
 
         assert error["node_id"] == "1"
-        assert error["node_type"] == "fetchinternal"
+        assert error["node_type"] == "fetch_internal"

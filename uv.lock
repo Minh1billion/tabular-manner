@@ -1029,7 +1029,7 @@ dev = [
 requires-dist = [
     { name = "boto3" },
     { name = "numpy" },
-    { name = "polars" },
+    { name = "polars", specifier = ">=1.43.2" },
     { name = "pyarrow" },
 ]
 

@@ -2,7 +2,7 @@ import ast
 
 class Sandbox:
     ALLOWED_AST_NODES = (
-        ast.Expression, ast.BoolOp, ast.And, ast.Or, ast.UnaryOp, ast.Not,
+        ast.Expression, ast.BoolOp, ast.And, ast.Or, ast.UnaryOp, ast.Not, ast.USub,
         ast.BinOp, ast.Add, ast.Sub, ast.Mult, ast.Div, ast.Mod,
         ast.Compare, ast.Eq, ast.NotEq, ast.Lt, ast.LtE, ast.Gt, ast.GtE,
         ast.Attribute, ast.Name, ast.Load, ast.Constant, ast.Call,

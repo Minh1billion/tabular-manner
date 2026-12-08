@@ -107,8 +107,11 @@ class Validator:
                 if schema is None:
                     continue
                 slot = conn.get("into") if operator_cls.in_ports is not None else conn["from"]
-                if slot is not None:
-                    inputs[slot] = schema
+                if slot is None:
+                    continue
+                if operator_cls.in_ports is None and slot in inputs:
+                    slot = f"{slot}#2"
+                inputs[slot] = schema
             return inputs
         if len(conns) == 1:
             schema = outputs.get(conns[0]["from"])
@@ -169,7 +172,7 @@ class Validator:
         for n in spec["nodes"]:
             operator_cls = self.registry.get(n["type"])
             try:
-                operators[n["id"]] = operator_cls(name=n.get("name"), sandbox=self.sandbox, **n["params"])
+                operators[n["id"]] = operator_cls(name=n.get("name"), sandbox=self.sandbox, **n.get("params", {}))
             except (ValueError, TypeError) as exc:
                 errors[n["id"]] = f"Invalid params for node '{n['id']}': {exc}"
 
@@ -221,7 +224,7 @@ class Validator:
         return errors
 
     def _infer_schema_errors(self, graph: Graph) -> list[dict]:
-        pending: dict[str, dict[str, object]] = {}
+        pending: dict[str, dict[str, list[object]]] = {}
         failed: set[str] = set()
         errors: list[dict] = []
         frontier = deque((entry_id, Graph.ENTRY_SOURCE, None) for entry_id in graph.entry_ids)
@@ -238,13 +241,13 @@ class Validator:
                     schema = operator.infer_schema() if incoming_schema is None else operator.infer_schema(incoming_schema)
                 else:
                     bucket = pending.setdefault(node_id, {})
-                    bucket[source_id] = incoming_schema
-                    if len(bucket) < node.in_degree:
+                    bucket.setdefault(source_id, []).append(incoming_schema)
+                    if sum(map(len, bucket.values())) < node.in_degree:
                         continue
                     if operator.in_ports is not None:
-                        ordered = [bucket[node.in_slot_map[slot]] for slot in operator.in_ports]
+                        ordered = [bucket[node.in_slot_map[slot]][0] for slot in operator.in_ports]
                     else:
-                        ordered = [bucket[key] for key in sorted(bucket)]
+                        ordered = [item for key in sorted(bucket) for item in bucket[key]]
                     del pending[node_id]
                     schema = operator.infer_schema_many(ordered)
             except Exception as exc:

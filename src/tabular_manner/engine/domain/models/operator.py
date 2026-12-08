@@ -15,6 +15,7 @@ class SchemaStrategy(str, Enum):
 class Operator(ABC):
     required: ClassVar[dict[str, TypeSpec]] = {}
     optional: ClassVar[dict[str, tuple[TypeSpec, Any]]] = {}
+    allow_empty: ClassVar[tuple[str, ...]] = ()
     context: ClassVar[tuple[str, ...]] = ()
     default_port: ClassVar[str] = "out"
     ports: ClassVar[tuple[str, ...] | None] = None
@@ -45,13 +46,15 @@ class Operator(ABC):
 
     @property
     def type(self) -> str:
-        return self.__class__.__name__.lower()
+        return self.registry_key or self.__class__.__name__.lower()
 
     @staticmethod
     def _check_type(value: Any, spec: TypeSpec) -> bool:
         if isinstance(spec, tuple) and len(spec) == 2 and spec[0] is list:
             elem_type = spec[1]
-            return isinstance(value, list) and all(isinstance(v, elem_type) for v in value)
+            return isinstance(value, list) and all(Operator._check_type(v, elem_type) for v in value)
+        if spec is float:
+            return isinstance(value, (int, float)) and not isinstance(value, bool)
         return isinstance(value, spec)
 
     @staticmethod
@@ -62,7 +65,7 @@ class Operator(ABC):
 
     def validate(self):
         for field_name, spec in self.required.items():
-            if field_name not in self.params or self.params[field_name] == "":
+            if field_name not in self.params or (self.params[field_name] == "" and field_name not in self.allow_empty):
                 raise ValueError(f"'{field_name}' is required")
             value = self.params[field_name]
             if not self._check_type(value, spec):
