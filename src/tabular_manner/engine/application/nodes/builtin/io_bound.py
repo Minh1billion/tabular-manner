@@ -54,7 +54,7 @@ class SinkIO(Operator):
             return {}
         try:
             with tracker.paused():
-                total = plan.handle.select(pl.len()).collect().item()
+                total = plan.handle.select(pl.len()).collect(engine="streaming").item()
         except Exception:
             total = None
         return {"total": total, "estimate_total": False}

@@ -28,7 +28,7 @@ class ResourceStorage:
     ) -> Iterator[dict[str, Any]]:
         if total is None and (estimate_total or not getattr(self._repository, "supports_streaming_write", False)):
             try:
-                total = lf.select(pl.len()).collect().item()
+                total = lf.select(pl.len()).collect(engine="streaming").item()
             except Exception:
                 total = None
 
