@@ -240,7 +240,7 @@ class DropDuplicates(Transform):
             raise ValueError("'keep' must be one of 'first', 'last', 'any', 'none'")
 
     def _apply(self, lf: pl.LazyFrame) -> pl.LazyFrame:
-        return lf.unique(subset=self.subset, keep=self.keep)
+        return lf.unique(subset=self.subset, keep=self.keep, maintain_order=True)
 
 
 @NodeRegistry.register("rename")
