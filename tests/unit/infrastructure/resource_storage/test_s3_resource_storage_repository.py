@@ -293,7 +293,7 @@ class TestCommitScope:
 
         with activate(scope):
             with repository.write_target("raw.parquet") as target:
-                assert target.startswith("s3://my-bucket/data/raw.parquet.tmp-")
+                assert target.startswith("s3://my-bucket/data/.staging/")
                 staging_key = target[len("s3://my-bucket/") :]
                 fake_client.objects[staging_key] = b"payload"
 
