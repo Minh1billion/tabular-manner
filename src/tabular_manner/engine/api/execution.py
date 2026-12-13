@@ -17,10 +17,18 @@ from ..application.runtime.context_manager import ContextManager
 from ..application.runtime.progress import LINEAGE_META_KEY, TRACKER_META_KEY, ProgressTracker
 from ..application.runtime.sandbox import Sandbox
 from ..domain.models.plan import Plan
+from ..infrastructure.commit_scope import CommitScope, activate
 from .events import build_event, build_failure
 from .stage_events import StageReporter
 
 logger = logging.getLogger(__name__)
+
+_DONE = object()
+
+
+def _step(traversal: Iterator[Any], scope: CommitScope) -> Any:
+    with activate(scope):
+        return next(traversal, _DONE)
 
 
 def _failure_event(exc: Exception) -> dict[str, Any]:
@@ -194,40 +202,52 @@ class Execution:
 
             yield build_event("running", total_nodes=total)
             traversal = graph.traverse(initial_plan)
+            scope = CommitScope()
+            committed = False
             try:
-                for kind, node_id, step in traversal:
-                    is_sink = graph.nodes[node_id].operator.is_sink
+                try:
+                    while True:
+                        item = _step(traversal, scope)
+                        if item is _DONE:
+                            break
+                        kind, node_id, step = item
+                        is_sink = graph.nodes[node_id].operator.is_sink
 
-                    if kind == "started":
-                        if cancel_check is not None and cancel_check():
-                            yield cancelled()
-                            self.discard(execution_id)
-                            return
+                        if kind == "started":
+                            if cancel_check is not None and cancel_check():
+                                yield cancelled()
+                                self.discard(execution_id)
+                                return
+                            if is_sink:
+                                yield from reporter.begin(node_id, step.meta.get(LINEAGE_META_KEY, ()))
+                            continue
+
+                        if kind == "progress":
+                            if cancel_check is not None and cancel_check():
+                                yield cancelled()
+                                self.discard(execution_id)
+                                return
+                            yield from reporter.tick(node_id, step.get("processed"), step.get("total"))
+                            continue
+
                         if is_sink:
-                            yield from reporter.begin(node_id, step.meta.get(LINEAGE_META_KEY, ()))
-                        continue
+                            yield from reporter.end(node_id)
 
-                    if kind == "progress":
-                        if cancel_check is not None and cancel_check():
-                            yield cancelled()
-                            self.discard(execution_id)
-                            return
-                        yield from reporter.tick(node_id, step.get("processed"), step.get("total"))
-                        continue
-
-                    if is_sink:
-                        yield from reporter.end(node_id)
-
-                    if step.is_leaf:
-                        leaf = {
-                            "node_id": step.node_id,
-                            "history": list(step.plan.history),
-                            "columns": step.plan.handle.collect_schema().names(),
-                        }
-                        leaves.append(leaf)
-                        yield build_event("leaf_reached", **leaf)
+                        if step.is_leaf:
+                            leaf = {
+                                "node_id": step.node_id,
+                                "history": list(step.plan.history),
+                                "columns": step.plan.handle.collect_schema().names(),
+                            }
+                            leaves.append(leaf)
+                            yield build_event("leaf_reached", **leaf)
+                finally:
+                    traversal.close()
+                scope.commit()
+                committed = True
             finally:
-                traversal.close()
+                if not committed:
+                    scope.abort()
 
             yield from reporter.finish_all()
             yield build_event("completed", data={"execution_id": execution_id, "leaves": leaves})

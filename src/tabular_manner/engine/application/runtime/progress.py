@@ -6,6 +6,7 @@ import polars as pl
 
 TRACKER_META_KEY = "progress_tracker"
 LINEAGE_META_KEY = "lineage"
+SOURCE_ROWS_KEY = "source_rows"
 
 
 class ProgressTracker:

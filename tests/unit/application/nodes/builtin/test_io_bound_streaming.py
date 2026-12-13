@@ -4,7 +4,13 @@ import pytest
 
 from tabular_manner.engine.application.io.resource_storage import ResourceStorage
 from tabular_manner.engine.application.io.writer_factory import WriterFactory
-from tabular_manner.engine.application.nodes.builtin.io_bound import PushCsv, PushInternal, PushParquet
+from tabular_manner.engine.application.nodes.builtin.io_bound import (
+    PushCsv,
+    PushInternal,
+    PushParquet,
+    PushPostgres,
+)
+from tabular_manner.engine.application.runtime.progress import SOURCE_ROWS_KEY
 from tabular_manner.engine.application.ports.resource_storage_repository import ResourceStorageRepository
 from tabular_manner.engine.domain.models.plan import Plan
 from tabular_manner.engine.infrastructure.resource_storage.local_resource_storage_repository import (
@@ -29,7 +35,7 @@ def resource_storage(tmp_path):
 
 class TestPushParquetThreshold:
     def test_small_dataset_uses_fast_path_with_no_progress_events(self, tmp_path, writer_factory):
-        node = PushParquet(name="push", path=str(tmp_path / "out.parquet"))  # default threshold 200_000
+        node = PushParquet(name="push", path=str(tmp_path / "out.parquet"), progress="exact")
         node.bind({"writer_factory": writer_factory})
 
         events = list(node.forward_streaming(_plan(pl.LazyFrame({"a": range(10)}))))
@@ -40,7 +46,11 @@ class TestPushParquetThreshold:
 
     def test_large_dataset_emits_progress_and_writes_all_rows(self, tmp_path, writer_factory):
         node = PushParquet(
-            name="push", path=str(tmp_path / "out.parquet"), chunk_rows=1_000, progress_threshold_rows=100
+            name="push",
+            path=str(tmp_path / "out.parquet"),
+            chunk_rows=1_000,
+            progress_threshold_rows=100,
+            progress="exact",
         )
         node.bind({"writer_factory": writer_factory})
 
@@ -187,3 +197,86 @@ class TestPushInternalNonStreamingBackend:
 
         with pytest.raises(KeyError):
             storage.load("my-resource")
+
+
+class TestProgressMode:
+    def _node(self, cls, tmp_path, writer_factory, **params):
+        node = cls(name="push", path=str(tmp_path / "out.parquet"), chunk_rows=1_000, progress_threshold_rows=100, **params)
+        node.bind({"writer_factory": writer_factory})
+        return node
+
+    def test_default_is_auto(self, tmp_path):
+        assert PushParquet(name="push", path=str(tmp_path / "x.parquet")).progress == "auto"
+
+    def test_invalid_mode_is_rejected(self, tmp_path):
+        with pytest.raises(ValueError, match="progress"):
+            PushParquet(name="push", path=str(tmp_path / "x.parquet"), progress="fast")
+
+    def test_non_streaming_sink_has_no_progress_param(self):
+        assert "progress" not in PushPostgres.optional
+
+    def test_auto_without_source_metadata_reports_unknown_total(self, tmp_path, writer_factory):
+        node = self._node(PushParquet, tmp_path, writer_factory)
+
+        events = list(node.forward_streaming(_plan(pl.LazyFrame({"a": range(5_000)}))))
+
+        progress = [e for e in events if e["kind"] == "progress"]
+        assert progress and all(e["total"] is None for e in progress)
+        assert pq.read_table(tmp_path / "out.parquet").num_rows == 5_000
+
+    def test_auto_uses_source_row_counter_when_present(self, tmp_path, writer_factory):
+        node = self._node(PushParquet, tmp_path, writer_factory)
+        plan = Plan(handle=pl.LazyFrame({"a": range(5_000)}), meta={SOURCE_ROWS_KEY: lambda: 5_000})
+
+        events = list(node.forward_streaming(plan))
+
+        progress = [e for e in events if e["kind"] == "progress"]
+        assert progress[-1]["total"] == 5_000
+
+    def test_auto_survives_failing_source_counter(self, tmp_path, writer_factory):
+        def boom():
+            raise RuntimeError("no metadata")
+
+        node = self._node(PushParquet, tmp_path, writer_factory)
+        plan = Plan(handle=pl.LazyFrame({"a": range(5_000)}), meta={SOURCE_ROWS_KEY: boom})
+
+        events = list(node.forward_streaming(plan))
+
+        assert pq.read_table(tmp_path / "out.parquet").num_rows == 5_000
+        assert [e for e in events if e["kind"] == "progress"][-1]["total"] is None
+
+    def test_auto_never_runs_a_full_count(self, tmp_path, writer_factory):
+        seen = []
+
+        def spy(df):
+            seen.append(df.height)
+            return df
+
+        node = self._node(PushParquet, tmp_path, writer_factory)
+        lf = pl.LazyFrame({"a": range(5_000)}).map_batches(spy, streamable=True)
+
+        list(node.forward_streaming(_plan(lf)))
+
+        assert sum(seen) == 5_000
+
+    def test_exact_runs_a_counting_pass(self, tmp_path, writer_factory):
+        seen = []
+
+        def spy(df):
+            seen.append(df.height)
+            return df
+
+        node = self._node(PushParquet, tmp_path, writer_factory, progress="exact")
+        lf = pl.LazyFrame({"a": range(5_000)}).map_batches(spy, streamable=True)
+
+        list(node.forward_streaming(_plan(lf)))
+
+        assert sum(seen) == 10_000
+
+    def test_off_writes_in_one_pass_with_no_progress_events(self, tmp_path, writer_factory):
+        node = self._node(PushParquet, tmp_path, writer_factory, progress="off")
+
+        events = list(node.forward_streaming(_plan(pl.LazyFrame({"a": range(5_000)}))))
+
+        assert [e["kind"] for e in events] == ["result"]
+        assert pq.read_table(tmp_path / "out.parquet").num_rows == 5_000

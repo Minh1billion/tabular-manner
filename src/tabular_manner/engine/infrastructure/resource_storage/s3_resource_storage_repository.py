@@ -1,4 +1,6 @@
+import uuid
 from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any
 
 import polars as pl
@@ -6,6 +8,7 @@ import pyarrow.parquet as pq
 
 from ...application.ports.resource_storage_repository import ResourceStorageRepository
 from ...domain.bucket import check_bucket_name
+from ..commit_scope import current_scope
 from ..s3.config import build_boto3_client, build_storage_options
 
 
@@ -107,6 +110,30 @@ class S3ResourceStorageRepository(ResourceStorageRepository):
         object_key = self._resolve_key(key, bucket)
         return f"s3://{self._bucket_name}/{object_key}"
 
+    @contextmanager
+    def write_target(self, key: str, bucket: str | None = None) -> Iterator[str]:
+        scope = current_scope()
+        if scope is None:
+            yield self.resolve_write_path(key, bucket)
+            return
+
+        object_key = self._resolve_key(key, bucket)
+        staging_key = f"{object_key}.tmp-{uuid.uuid4().hex}"
+
+        def finalize() -> None:
+            self._client.copy({"Bucket": self._bucket_name, "Key": staging_key}, self._bucket_name, object_key)
+            self._client.delete_object(Bucket=self._bucket_name, Key=staging_key)
+
+        def abort() -> None:
+            self._client.delete_object(Bucket=self._bucket_name, Key=staging_key)
+
+        try:
+            yield f"s3://{self._bucket_name}/{staging_key}"
+        except BaseException:
+            abort()
+            raise
+        scope.defer(finalize, abort)
+
     def save_streaming(
         self,
         key: str,
@@ -162,19 +189,32 @@ class S3ResourceStorageRepository(ResourceStorageRepository):
             raise
         else:
             if not wrote_any_batch:
-                lf.sink_parquet(
-                    self.resolve_write_path(key, bucket),
-                    storage_options=self.storage_options,
-                )
+                with self.write_target(key, bucket) as target:
+                    lf.sink_parquet(target, storage_options=self.storage_options)
                 return
             writer.close()
             flush_part(final=True)
-            self._client.complete_multipart_upload(
-                Bucket=self._bucket_name,
-                Key=object_key,
-                UploadId=upload_id,
-                MultipartUpload={"Parts": parts},
-            )
+            final_upload_id = upload_id
+            final_parts = list(parts)
+
+            def finalize() -> None:
+                self._client.complete_multipart_upload(
+                    Bucket=self._bucket_name,
+                    Key=object_key,
+                    UploadId=final_upload_id,
+                    MultipartUpload={"Parts": final_parts},
+                )
+
+            def abort() -> None:
+                self._client.abort_multipart_upload(
+                    Bucket=self._bucket_name, Key=object_key, UploadId=final_upload_id
+                )
+
+            scope = current_scope()
+            if scope is None:
+                finalize()
+            else:
+                scope.defer(finalize, abort)
 
     def get_object(self, key: str, bucket: str | None = None) -> str:
         object_key = self._resolve_key(key, bucket)

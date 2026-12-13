@@ -12,7 +12,6 @@ TypeSpec = type | tuple[type, type]
 class SchemaStrategy(str, Enum):
     STRUCTURAL = "structural"
     DECLARED = "declared"
-    SAMPLED = "sampled"
 
 
 class Operator(ABC):

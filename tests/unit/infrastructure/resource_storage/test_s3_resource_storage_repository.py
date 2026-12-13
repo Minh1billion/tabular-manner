@@ -5,6 +5,7 @@ import pyarrow.parquet as pq
 import pytest
 from botocore.stub import Stubber
 
+from tabular_manner.engine.infrastructure.commit_scope import CommitScope, activate
 from tabular_manner.engine.infrastructure.resource_storage.s3_resource_storage_repository import (
     S3ResourceStorageRepository,
 )
@@ -52,6 +53,14 @@ class _FakeS3Client:
     def abort_multipart_upload(self, Bucket, Key, UploadId):
         self.calls.append("abort_multipart_upload")
         self._uploads.pop(UploadId, None)
+
+    def copy(self, CopySource, Bucket, Key):
+        self.calls.append("copy")
+        self.objects[Key] = self.objects[CopySource["Key"]]
+
+    def delete_object(self, Bucket, Key):
+        self.calls.append("delete_object")
+        self.objects.pop(Key, None)
 
 
 @pytest.fixture
@@ -249,3 +258,63 @@ class TestStorageOptions:
         assert repository.storage_options["aws_access_key_id"] == "AKIA"
         assert repository.storage_options["aws_secret_access_key"] == "secret"
         assert repository.storage_options["aws_allow_http"] == "true"
+
+
+class TestCommitScope:
+    def test_streaming_upload_completes_only_on_commit(self, repository, fake_client):
+        repository.MIN_PART_SIZE = 200
+        scope = CommitScope()
+
+        with activate(scope):
+            list(repository.save_streaming(key="raw.parquet", lf=pl.LazyFrame({"a": range(5_000)}), total=5_000, chunk_size=500))
+
+        assert "complete_multipart_upload" not in fake_client.calls
+        assert "data/raw.parquet" not in fake_client.objects
+
+        scope.commit()
+
+        assert fake_client.calls[-1] == "complete_multipart_upload"
+        assert pq.read_table(io.BytesIO(fake_client.objects["data/raw.parquet"])).num_rows == 5_000
+
+    def test_streaming_upload_aborts_on_scope_abort(self, repository, fake_client):
+        repository.MIN_PART_SIZE = 200
+        scope = CommitScope()
+
+        with activate(scope):
+            list(repository.save_streaming(key="raw.parquet", lf=pl.LazyFrame({"a": range(5_000)}), total=5_000, chunk_size=500))
+        scope.abort()
+
+        assert "abort_multipart_upload" in fake_client.calls
+        assert "complete_multipart_upload" not in fake_client.calls
+        assert "data/raw.parquet" not in fake_client.objects
+
+    def test_write_target_stages_then_copies_on_commit(self, repository, fake_client):
+        scope = CommitScope()
+
+        with activate(scope):
+            with repository.write_target("raw.parquet") as target:
+                assert target.startswith("s3://my-bucket/data/raw.parquet.tmp-")
+                staging_key = target[len("s3://my-bucket/") :]
+                fake_client.objects[staging_key] = b"payload"
+
+        assert "data/raw.parquet" not in fake_client.objects
+        scope.commit()
+
+        assert fake_client.objects["data/raw.parquet"] == b"payload"
+        assert staging_key not in fake_client.objects
+
+    def test_write_target_without_scope_is_direct(self, repository):
+        with repository.write_target("raw.parquet") as target:
+            assert target == "s3://my-bucket/data/raw.parquet"
+
+    def test_write_target_error_removes_staging_object(self, repository, fake_client):
+        scope = CommitScope()
+
+        with activate(scope):
+            with pytest.raises(RuntimeError):
+                with repository.write_target("raw.parquet") as target:
+                    fake_client.objects[target[len("s3://my-bucket/") :]] = b"partial"
+                    raise RuntimeError("boom")
+
+        scope.commit()
+        assert fake_client.objects == {}
