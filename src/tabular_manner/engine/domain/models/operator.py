@@ -58,6 +58,8 @@ class Operator(ABC):
         if isinstance(spec, tuple) and len(spec) == 2 and spec[0] is list:
             elem_type = spec[1]
             return isinstance(value, list) and all(Operator._check_type(v, elem_type) for v in value)
+        if spec is int:
+            return isinstance(value, int) and not isinstance(value, bool)
         if spec is float:
             return isinstance(value, (int, float)) and not isinstance(value, bool)
         return isinstance(value, spec)
