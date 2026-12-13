@@ -10,6 +10,20 @@ class StaleCleanable(Protocol):
     def cleanup_stale(self, older_than: timedelta) -> int: ...
 
 
+class CombinedCleanable:
+    def __init__(self, *targets: StaleCleanable):
+        self._targets = targets
+
+    def cleanup_stale(self, older_than: timedelta) -> int:
+        removed = 0
+        for target in self._targets:
+            try:
+                removed += target.cleanup_stale(older_than)
+            except Exception:
+                logger.warning("stale output cleanup failed", exc_info=True)
+        return removed
+
+
 class StaleCleaner:
     def __init__(self, target: StaleCleanable, interval: timedelta, min_age: timedelta):
         if interval.total_seconds() <= 0:
@@ -46,5 +60,7 @@ class StaleCleaner:
         return removed
 
     def _run(self) -> None:
-        while not self._stop.wait(self._interval.total_seconds()):
+        # Sweep once on start: leftovers from a previous crash should not wait a full interval.
+        while not self._stop.is_set():
             self.run_once()
+            self._stop.wait(self._interval.total_seconds())

@@ -157,6 +157,7 @@ class Execution:
         bucket: str | None = None,
         cancel_check: Callable[[], bool] | None = None,
         track_progress: bool = True,
+        commit_gate: Callable[[bool], bool] | None = None,
     ) -> Iterator[dict[str, Any]]:
         try:
             if execution_id is None and spec is None:
@@ -204,6 +205,7 @@ class Execution:
             traversal = graph.traverse(initial_plan)
             scope = CommitScope()
             committed = False
+            revocable = True
             try:
                 try:
                     while True:
@@ -231,6 +233,7 @@ class Execution:
                             continue
 
                         if is_sink:
+                            revocable = revocable and graph.nodes[node_id].operator.revocable
                             yield from reporter.end(node_id)
 
                         if step.is_leaf:
@@ -243,6 +246,16 @@ class Execution:
                             yield build_event("leaf_reached", **leaf)
                 finally:
                     traversal.close()
+                # A cancel that arrived during the last blocking sink is honoured here, before anything is
+                # published. Once something has been written outside the scope it is too late to take back.
+                vetoed = revocable and cancel_check is not None and cancel_check()
+                if not vetoed and commit_gate is not None:
+                    vetoed = not commit_gate(revocable)
+                if vetoed:
+                    scope.abort()
+                    yield cancelled()
+                    self.discard(execution_id)
+                    return
                 scope.commit()
                 committed = True
             finally:

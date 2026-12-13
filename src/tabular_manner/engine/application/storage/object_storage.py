@@ -1,5 +1,6 @@
 from collections.abc import Callable
 
+from ...infrastructure.tmp_journal import TmpJournal
 from ..ports.node_library_repository import NodeLibraryRepository
 from ..ports.resource_storage_repository import ResourceStorageRepository
 
@@ -34,6 +35,7 @@ class ObjectStorage:
         s3_secret_access_key: str | None = None,
         s3_allow_http: bool = False,
         s3_path_style: bool = True,
+        journal: TmpJournal | None = None,
     ):
         if backend not in self._backends:
             raise ValueError(
@@ -50,6 +52,7 @@ class ObjectStorage:
         self.s3_secret_access_key = s3_secret_access_key
         self.s3_allow_http = s3_allow_http
         self.s3_path_style = s3_path_style
+        self.journal = journal
 
         self._resource_repository, self._node_library_repository = self._backends[backend](self)
 
@@ -77,7 +80,9 @@ def _build_local_backend(storage: ObjectStorage) -> tuple[ResourceStorageReposit
     from ...infrastructure.node_library.local_node_library_repository import LocalNodeLibraryRepository
     from ...infrastructure.resource_storage.local_resource_storage_repository import LocalResourceStorageRepository
 
-    resource_repository = LocalResourceStorageRepository(root=storage.root, namespace=storage.RESOURCE_NAMESPACE)
+    resource_repository = LocalResourceStorageRepository(
+        root=storage.root, namespace=storage.RESOURCE_NAMESPACE, journal=storage.journal
+    )
     node_library_repository = LocalNodeLibraryRepository(root=storage.root, namespace=storage.NODE_LIB_NAMESPACE)
     return resource_repository, node_library_repository
 

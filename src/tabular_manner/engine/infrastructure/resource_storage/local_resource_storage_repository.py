@@ -1,7 +1,5 @@
 import os
-import re
 import time
-import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import timedelta
@@ -13,16 +11,15 @@ import pyarrow.parquet as pq
 
 from ...application.ports.resource_storage_repository import ResourceStorageRepository
 from ...domain.bucket import check_bucket_name
-from ..atomic import atomic_path, commit_file
-
-
-_STALE_TMP = re.compile(r"\.tmp-[0-9a-f]{32}$")
+from ..atomic import atomic_path, commit_file, discard_tmp, new_tmp_path
+from ..tmp_journal import TMP_SUFFIX, TmpJournal
 
 
 class LocalResourceStorageRepository(ResourceStorageRepository):
     supports_streaming_write = True
 
-    def __init__(self, root: str = ".tm", namespace: str = ""):
+    def __init__(self, root: str = ".tm", namespace: str = "", journal: TmpJournal | None = None):
+        self._journal = journal
         self._root = Path(root).resolve()
         self._namespace = namespace.strip("/")
         self._root.mkdir(parents=True, exist_ok=True)
@@ -58,7 +55,7 @@ class LocalResourceStorageRepository(ResourceStorageRepository):
 
     @contextmanager
     def write_target(self, key: str, bucket: str | None = None) -> Iterator[str]:
-        with atomic_path(self.resolve_write_path(key, bucket)) as path:
+        with atomic_path(self.resolve_write_path(key, bucket), self._journal) as path:
             yield path
 
     def save_streaming(
@@ -70,7 +67,7 @@ class LocalResourceStorageRepository(ResourceStorageRepository):
         bucket: str | None = None,
     ) -> Iterator[dict[str, Any]]:
         path = Path(self.resolve_write_path(key, bucket))
-        tmp_path = path.with_name(f"{path.name}.tmp-{uuid.uuid4().hex}")
+        tmp_path = Path(new_tmp_path(str(path), self._journal))
 
         processed = 0
         writer: pq.ParquetWriter | None = None
@@ -87,17 +84,17 @@ class LocalResourceStorageRepository(ResourceStorageRepository):
         except BaseException:
             if writer is not None:
                 writer.close()
-            tmp_path.unlink(missing_ok=True)
+            discard_tmp(str(tmp_path), self._journal)
             raise
         else:
             if writer is not None:
                 writer.close()
             if not wrote_any_batch:
-                tmp_path.unlink(missing_ok=True)
-                with atomic_path(str(path)) as target:
+                discard_tmp(str(tmp_path), self._journal)
+                with atomic_path(str(path), self._journal) as target:
                     lf.sink_parquet(target, mkdir=True)
             else:
-                commit_file(str(tmp_path), str(path))
+                commit_file(str(tmp_path), str(path), self._journal)
 
     def get_object(self, key: str, bucket: str | None = None) -> str:
         path = self._resolve_object_path(key, bucket)
@@ -122,7 +119,7 @@ class LocalResourceStorageRepository(ResourceStorageRepository):
         removed = 0
         for dirpath, _, filenames in os.walk(self._root):
             for name in filenames:
-                if not _STALE_TMP.search(name):
+                if not TMP_SUFFIX.search(name):
                     continue
                 path = os.path.join(dirpath, name)
                 try:

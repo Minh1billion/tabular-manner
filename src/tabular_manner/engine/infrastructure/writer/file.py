@@ -1,5 +1,3 @@
-import os
-import uuid
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -10,7 +8,8 @@ import pyarrow.parquet as pq
 
 from ...application.io.defaults import CHUNK_ROWS, FILE_FORMATS, PROGRESS_THRESHOLD_ROWS
 from ...application.ports.writer_adapter import WriterAdapter
-from ..atomic import atomic_path, commit_file
+from ..atomic import atomic_path, commit_file, discard_tmp, new_tmp_path
+from ..tmp_journal import TmpJournal
 
 
 class FileWriterAdapter(WriterAdapter):
@@ -31,9 +30,10 @@ class FileWriterAdapter(WriterAdapter):
         self.format = format
         self.separator = separator
         self.include_header = include_header
+        self.journal: TmpJournal | None = None
 
     def execute(self, lf: pl.LazyFrame) -> None:
-        with atomic_path(self.path) as target:
+        with atomic_path(self.path, self.journal) as target:
             self._sink(lf, target)
 
     def _sink(self, lf: pl.LazyFrame, target: str) -> None:
@@ -81,7 +81,7 @@ class FileWriterAdapter(WriterAdapter):
             self.execute(lf)
             return
 
-        tmp_path = path.with_name(f"{path.name}.tmp-{uuid.uuid4().hex}")
+        tmp_path = Path(new_tmp_path(str(path), self.journal))
         processed = 0
         parquet_writer: pq.ParquetWriter | None = None
         ipc_writer: ipc.RecordBatchFileWriter | None = None
@@ -112,15 +112,15 @@ class FileWriterAdapter(WriterAdapter):
                 yield {"processed": processed, "total": total}
         except BaseException:
             self._close_writers(parquet_writer, ipc_writer, csv_file)
-            tmp_path.unlink(missing_ok=True)
+            discard_tmp(str(tmp_path), self.journal)
             raise
         else:
             self._close_writers(parquet_writer, ipc_writer, csv_file)
             if not wrote_any_batch:
-                tmp_path.unlink(missing_ok=True)
+                discard_tmp(str(tmp_path), self.journal)
                 self.execute(lf)
             else:
-                commit_file(str(tmp_path), str(path))
+                commit_file(str(tmp_path), str(path), self.journal)
 
     @staticmethod
     def _close_writers(parquet_writer, ipc_writer, csv_file) -> None:
