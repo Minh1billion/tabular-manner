@@ -9,13 +9,22 @@ from ....domain.models.plan import Plan
 from ....domain.models.schema import Schema
 from ...io.defaults import (
     CHUNK_ROWS,
+    DEFAULT_PROGRESS_MODE,
     FILE_FORMATS,
     INTERNAL_PROGRESS_THRESHOLD_ROWS,
+    PROGRESS_MODES,
     PROGRESS_THRESHOLD_ROWS,
     SCANNERS,
 )
-from ...runtime.progress import TRACKER_META_KEY
+from ...runtime.progress import SOURCE_ROWS_KEY, TRACKER_META_KEY
 from ..registry import NodeRegistry
+
+
+def _row_counter(lf: pl.LazyFrame):
+    def count() -> int:
+        return lf.select(pl.len()).collect(engine="streaming").item()
+
+    return count
 
 
 class SourceIO(Operator):
@@ -25,9 +34,15 @@ class SourceIO(Operator):
     def _stream(self) -> pl.LazyFrame:
         raise NotImplementedError("Not implemented yet.")
 
+    def _counts_from_metadata(self) -> bool:
+        return False
+
     def forward(self, plan: Plan) -> tuple[Plan, str]:
         fetched = self._stream()
-        return plan.commit(fetched, step=self.name), self.default_port
+        result = plan.commit(fetched, step=self.name)
+        if self._counts_from_metadata():
+            result = result.with_meta(**{SOURCE_ROWS_KEY: _row_counter(fetched)})
+        return result, self.default_port
 
     def infer_schema(self) -> Schema:
         if self.schema is not None:
@@ -41,22 +56,42 @@ class SourceIO(Operator):
 class SinkIO(Operator):
     is_sink = True
 
+    def __init_subclass__(cls, **kwargs):
+        super().__init_subclass__(**kwargs)
+        if cls.supports_progress and "progress" not in cls.optional:
+            cls.optional = {**cls.optional, "progress": (str, DEFAULT_PROGRESS_MODE)}
+            cls.param_meta = {**cls.param_meta, "progress": pm.enum(PROGRESS_MODES)}
+
+    def validate(self):
+        super().validate()
+        if self.supports_progress and self.progress not in PROGRESS_MODES:
+            raise ValueError(f"'progress' must be one of {list(PROGRESS_MODES)}")
+
     def _persist(self, lf: pl.LazyFrame) -> None:
         raise NotImplementedError("Not implemented yet.")
 
     def _persist_streaming(self, lf: pl.LazyFrame, **totals: Any) -> Iterator[dict[str, Any]]:
         raise NotImplementedError(f"'{self.type}' does not declare supports_progress=True")
 
-    @staticmethod
-    def _known_totals(plan: Plan) -> dict[str, Any]:
-        tracker = plan.meta.get(TRACKER_META_KEY)
-        if tracker is None:
-            return {}
-        try:
-            with tracker.paused():
-                total = plan.handle.select(pl.len()).collect(engine="streaming").item()
-        except Exception:
-            total = None
+    def _progress_totals(self, plan: Plan) -> dict[str, Any]:
+        total = None
+        if self.progress == "exact":
+            tracker = plan.meta.get(TRACKER_META_KEY)
+            try:
+                if tracker is None:
+                    total = plan.handle.select(pl.len()).collect(engine="streaming").item()
+                else:
+                    with tracker.paused():
+                        total = plan.handle.select(pl.len()).collect(engine="streaming").item()
+            except Exception:
+                total = None
+        elif self.progress == "auto":
+            counter = plan.meta.get(SOURCE_ROWS_KEY)
+            if counter is not None:
+                try:
+                    total = counter()
+                except Exception:
+                    total = None
         return {"total": total, "estimate_total": False}
 
     def forward(self, plan: Plan) -> tuple[Plan, str]:
@@ -64,7 +99,11 @@ class SinkIO(Operator):
         return plan, self.default_port
 
     def forward_streaming(self, plan: Plan) -> Iterator[dict[str, Any]]:
-        sub = self._persist_streaming(plan.handle, **self._known_totals(plan))
+        if self.progress == "off":
+            self._persist(plan.handle)
+            yield {"kind": "result", "plan": plan, "port": self.default_port}
+            return
+        sub = self._persist_streaming(plan.handle, **self._progress_totals(plan))
         try:
             for progress in sub:
                 yield {"kind": "progress", **progress}
@@ -84,6 +123,9 @@ class FetchInternal(SourceIO):
     optional = {"bucket": (str, None)}
     param_meta = {"key": pm.resource()}
     context = ("resource_storage",)
+
+    def _counts_from_metadata(self) -> bool:
+        return True
 
     def _stream(self) -> pl.LazyFrame:
         return self.resource_storage.load(self.key, bucket=self.bucket)
@@ -120,6 +162,9 @@ class FetchParquet(SourceIO):
     empty_as_none = ("columns",)
     context = ("reader_factory",)
 
+    def _counts_from_metadata(self) -> bool:
+        return True
+
     def _stream(self) -> pl.LazyFrame:
         return self.reader_factory.read(
             "file",
@@ -154,6 +199,9 @@ class FetchS3(SourceIO):
         super().validate()
         if self.format not in FILE_FORMATS:
             raise ValueError(f"'format' must be one of {sorted(FILE_FORMATS)}")
+
+    def _counts_from_metadata(self) -> bool:
+        return self.format == "parquet"
 
     def _stream(self) -> pl.LazyFrame:
         uri = f"s3://{self.bucket}/{self.key}"

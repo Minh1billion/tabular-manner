@@ -181,12 +181,17 @@ class TestRunProgress:
         return build_engine(storage_root=str(root))
 
     @staticmethod
-    def _push(node_id, path, threshold=0):
+    def _push(node_id, path, threshold=0, progress="exact"):
         return {
             "id": node_id,
             "type": "push_parquet",
             "name": f"Push {node_id}",
-            "params": {"path": str(path), "chunk_rows": 100_000, "progress_threshold_rows": threshold},
+            "params": {
+                "path": str(path),
+                "chunk_rows": 100_000,
+                "progress_threshold_rows": threshold,
+                "progress": progress,
+            },
         }
 
     def _spec(self, tmp_path, threshold=0):
@@ -254,6 +259,44 @@ class TestRunProgress:
         ]
         done = {e["node_id"]: e["rows_processed"] for e in events if e["event"] == "node_completed"}
         assert done == {"1": 2_000_000, "2": 1_000_000, "3": 1_000_000}
+
+    def _plain_spec(self, tmp_path, progress, with_filter):
+        nodes = [{"id": "1", "type": "fetch_internal", "name": "Fetch", "params": {"key": "big"}}]
+        connections = []
+        previous = "1"
+        if with_filter:
+            nodes.append(
+                {"id": "2", "type": "filter", "name": "Filter", "params": {"expression": "pl.col('n') % 2 == 0"}}
+            )
+            connections.append({"from": "1", "to": "2"})
+            previous = "2"
+        nodes.append(self._push("3", tmp_path / "out.parquet", progress=progress))
+        connections.append({"from": previous, "to": "3"})
+        return {"nodes": nodes, "connections": connections}
+
+    def test_auto_reports_total_from_source_when_rows_are_preserved(self, big_engine, tmp_path):
+        events = list(big_engine.execution.execute(spec=self._plain_spec(tmp_path, "auto", with_filter=False)))
+
+        totals = {e["rows_total"] for e in events if e["event"] == "node_progress" and e["node_id"] == "3"}
+        assert totals == {2_000_000}
+        assert pl.read_parquet(tmp_path / "out.parquet").height == 2_000_000
+
+    def test_auto_reports_unknown_total_after_row_changing_node(self, big_engine, tmp_path):
+        events = list(big_engine.execution.execute(spec=self._plain_spec(tmp_path, "auto", with_filter=True)))
+
+        totals = {e["rows_total"] for e in events if e["event"] == "node_progress" and e["node_id"] == "3"}
+        assert totals == {None}
+        assert pl.read_parquet(tmp_path / "out.parquet").height == 1_000_000
+
+    def test_off_writes_without_chunked_progress(self, big_engine, tmp_path):
+        events = list(big_engine.execution.execute(spec=self._plain_spec(tmp_path, "off", with_filter=True)))
+
+        sink = [e for e in events if e["event"] == "node_progress" and e["node_id"] == "3"]
+        assert len(sink) == 1
+        assert sink[0]["rows_processed"] == sink[0]["rows_total"] == 1_000_000
+        done = {e["node_id"]: e["rows_processed"] for e in events if e["event"] == "node_completed"}
+        assert done == {"1": 2_000_000, "2": 1_000_000, "3": 1_000_000}
+        assert pl.read_parquet(tmp_path / "out.parquet").height == 1_000_000
 
     def test_branches_do_not_double_count_shared_upstream(self, big_engine, tmp_path):
         spec = {

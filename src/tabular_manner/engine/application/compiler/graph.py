@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 from ...domain.models.operator import Operator
 from ...domain.models.plan import Plan
-from ..runtime.progress import LINEAGE_META_KEY, TRACKER_META_KEY
+from ..runtime.progress import LINEAGE_META_KEY, SOURCE_ROWS_KEY, TRACKER_META_KEY
 from .fan_in import collect_fan_in
 
 
@@ -31,6 +31,8 @@ class TraversalStep:
 def _track(node_id: str, sources: list[Plan], result: Plan, preserves_rows: bool = False) -> Plan:
     if len(sources) == 1 and result.handle is sources[0].handle:
         return result
+    if not preserves_rows and any(source.meta.get(SOURCE_ROWS_KEY) for source in sources):
+        result = result.with_meta(**{SOURCE_ROWS_KEY: None})
     upstream = (node for source in sources for node in source.meta.get(LINEAGE_META_KEY, ()))
     lineage = (*dict.fromkeys(upstream), node_id)
     tracker = result.meta.get(TRACKER_META_KEY)
