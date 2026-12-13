@@ -63,3 +63,38 @@ class TestProgressTrackerControl:
         tracker.reset(["n1"])
 
         assert tracker.snapshot() == {"n1": 0, "n2": 4}
+
+
+def test_alias_reports_target_rows_without_tapping():
+    tracker = ProgressTracker()
+    lf = tracker.tap(pl.LazyFrame({"a": [1, 2, 3]}), "filter")
+    tracker.alias("select", "filter")
+    tracker.alias("derive", "select")
+    lf.collect()
+    assert tracker.snapshot(["filter", "select", "derive"]) == {"filter": 3, "select": 3, "derive": 3}
+
+
+def test_alias_follows_reset_of_target():
+    tracker = ProgressTracker()
+    pl.LazyFrame({"a": [1, 2]}).pipe(tracker.tap, "filter").collect()
+    tracker.alias("select", "filter")
+    tracker.reset(["filter", "select"])
+    assert tracker.snapshot(["filter", "select"]) == {"filter": 0, "select": 0}
+
+
+def test_row_preserving_nodes_add_no_tap_but_keep_counts():
+    import polars as pl_
+
+    from tabular_manner.engine.application.compiler.graph import _track
+    from tabular_manner.engine.application.runtime.progress import LINEAGE_META_KEY, TRACKER_META_KEY
+    from tabular_manner.engine.domain.models.plan import Plan
+
+    tracker = ProgressTracker()
+    base = Plan(handle=pl_.LazyFrame({"a": [1, 2, 3]}), history=(), meta={TRACKER_META_KEY: tracker})
+    first = _track("src", [base], base.with_handle(base.handle.select("a")))
+    second = _track("sel", [first], first.with_handle(first.handle.select("a")), preserves_rows=True)
+    assert second.meta[LINEAGE_META_KEY] == ("src", "sel")
+    assert "OPAQUE_PYTHON" in second.handle.explain()
+    assert second.handle.explain().count("OPAQUE_PYTHON") == 1
+    second.handle.collect()
+    assert tracker.snapshot(["src", "sel"]) == {"src": 3, "sel": 3}

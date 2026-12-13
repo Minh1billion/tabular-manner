@@ -32,6 +32,7 @@ class Operator(ABC):
     schema_strategy: ClassVar[SchemaStrategy] = SchemaStrategy.STRUCTURAL
     supports_progress: ClassVar[bool] = False
     is_sink: ClassVar[bool] = False
+    preserves_rows: ClassVar[bool] = False
     param_meta: ClassVar[dict[str, dict[str, Any]]] = {}
 
     def __init_subclass__(cls, **kwargs):

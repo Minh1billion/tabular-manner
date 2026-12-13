@@ -12,6 +12,7 @@ class ProgressTracker:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._rows: dict[str, int] = {}
+        self._aliases: dict[str, str] = {}
         self._paused = 0
 
     def tap(self, lf: pl.LazyFrame, node_id: str) -> pl.LazyFrame:
@@ -25,6 +26,10 @@ class ProgressTracker:
             return df
 
         return lf.map_batches(count, streamable=True)
+
+    def alias(self, node_id: str, target_id: str) -> None:
+        with self._lock:
+            self._aliases[node_id] = self._aliases.get(target_id, target_id)
 
     @contextmanager
     def paused(self) -> Iterator[None]:
@@ -44,5 +49,11 @@ class ProgressTracker:
 
     def snapshot(self, node_ids: Iterable[str] | None = None) -> dict[str, int]:
         with self._lock:
-            keys = self._rows.keys() if node_ids is None else node_ids
-            return {key: self._rows[key] for key in keys if key in self._rows}
+            if node_ids is None:
+                node_ids = [*self._rows.keys(), *self._aliases.keys()]
+            result: dict[str, int] = {}
+            for key in node_ids:
+                source = self._aliases.get(key, key)
+                if source in self._rows:
+                    result[key] = self._rows[source]
+            return result
