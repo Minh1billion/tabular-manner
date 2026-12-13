@@ -1,5 +1,6 @@
 import threading
 
+from ...domain.bucket import check_bucket_name
 from ...domain.models.operator import Operator
 
 
@@ -67,7 +68,7 @@ class NodeRegistryProvider:
         self._lock = threading.Lock()
 
     def get(self, bucket: str | None = None) -> NodeRegistry:
-        key = bucket or self.DEFAULT_BUCKET
+        key = check_bucket_name(bucket) or self.DEFAULT_BUCKET
         with self._lock:
             registry = self._registries.get(key)
             if registry is None:

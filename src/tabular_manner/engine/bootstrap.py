@@ -1,4 +1,6 @@
+from collections.abc import Sequence
 from dataclasses import dataclass
+from pathlib import Path
 
 from .api.data_resource import DataResource
 from .api.execution import Execution
@@ -30,10 +32,11 @@ def build_engine(
     writer_factory: WriterFactory | None = None,
     storage_root: str = ".tm",
     max_cached_graphs: int = 128,
+    allowed_roots: Sequence[str | Path] | None = None,
 ) -> Engine:
     object_storage = object_storage or ObjectStorage(backend="local", root=storage_root)
-    reader_factory = reader_factory or ReaderFactory()
-    writer_factory = writer_factory or WriterFactory()
+    reader_factory = reader_factory or ReaderFactory(allowed_roots=allowed_roots)
+    writer_factory = writer_factory or WriterFactory(allowed_roots=allowed_roots)
 
     resource_storage = ResourceStorage(repository=object_storage.resource_repository)
 

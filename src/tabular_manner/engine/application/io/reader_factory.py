@@ -1,8 +1,17 @@
+from collections.abc import Iterable
+from pathlib import Path
+
 from ..ports.reader_adapter import ReaderAdapter
+from .path_policy import ensure_path_allowed, normalize_roots
 
 
 class ReaderFactory:
-    def __init__(self, adapters: dict[str, type[ReaderAdapter]] | None = None):
+    def __init__(
+        self,
+        adapters: dict[str, type[ReaderAdapter]] | None = None,
+        allowed_roots: Iterable[str | Path] | None = None,
+    ):
+        self._allowed_roots = normalize_roots(allowed_roots)
         self._adapters: dict[str, type[ReaderAdapter]] = dict(self._default_adapters())
         if adapters:
             self._adapters.update(adapters)
@@ -26,6 +35,8 @@ class ReaderFactory:
     def create(self, kind: str, **params) -> ReaderAdapter:
         if kind not in self._adapters:
             raise KeyError(f"Unknown reader kind '{kind}'. Available: {list(self._adapters)}")
+        if kind == "file":
+            ensure_path_allowed(params.get("path"), self._allowed_roots)
         return self._adapters[kind](**params)
 
     def read(self, kind: str, **params):

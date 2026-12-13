@@ -5,6 +5,7 @@ import polars as pl
 import pyarrow.parquet as pq
 
 from ...application.ports.resource_storage_repository import ResourceStorageRepository
+from ...domain.bucket import check_bucket_name
 from ..s3.config import build_boto3_client, build_storage_options
 
 
@@ -92,10 +93,12 @@ class S3ResourceStorageRepository(ResourceStorageRepository):
     def _resolve_key(self, key: str, bucket: str | None = None) -> str:
         if not key or not key.strip():
             raise ValueError("'key' must not be empty")
+        bucket = check_bucket_name(bucket)
         segments = [segment for segment in (self._root_prefix, bucket, self._namespace, key) if segment]
         return "/".join(segments)
 
     def _resolve_prefix(self, bucket: str | None = None) -> str:
+        bucket = check_bucket_name(bucket)
         segments = [segment for segment in (self._root_prefix, bucket, self._namespace) if segment]
         prefix = "/".join(segments)
         return f"{prefix}/" if prefix else ""
