@@ -1,5 +1,6 @@
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import timedelta
 from typing import Any, Protocol
 
 import polars as pl
@@ -31,3 +32,5 @@ class ResourceStorageRepository(Protocol):
     def list(self, bucket: str | None = None) -> list[str]: ...
 
     def delete(self, key: str, bucket: str | None = None) -> None: ...
+
+    def cleanup_stale(self, older_than: timedelta) -> int: ...

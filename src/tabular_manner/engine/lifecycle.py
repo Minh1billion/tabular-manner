@@ -6,6 +6,7 @@ from .application.io.reader_factory import ReaderFactory
 from .application.io.writer_factory import WriterFactory
 from .application.storage.object_storage import ObjectStorage
 from .bootstrap import Engine, build_engine
+from .maintenance import StaleCleaner
 
 
 @dataclass(frozen=True)
@@ -24,12 +25,15 @@ class EngineSettings:
     bucket_idle_ttl: timedelta | None = None
     warm_buckets: tuple[str, ...] = ()
     allowed_roots: tuple[str, ...] | None = None
+    cleanup_interval: timedelta | None = timedelta(hours=1)
+    cleanup_min_age: timedelta = timedelta(hours=24)
 
 
 class EngineLifecycle:
     def __init__(self, settings: EngineSettings):
         self._settings = settings
         self._engine: Engine | None = None
+        self._cleaner: StaleCleaner | None = None
         self._lock = threading.Lock()
         self._bucket_last_used: dict[str, datetime] = {}
 
@@ -70,6 +74,14 @@ class EngineLifecycle:
                 engine.node_library.load_persisted(bucket)
                 self._bucket_last_used[bucket] = now
 
+            if self._settings.cleanup_interval is not None:
+                self._cleaner = StaleCleaner(
+                    object_storage.resource_repository,
+                    interval=self._settings.cleanup_interval,
+                    min_age=self._settings.cleanup_min_age,
+                )
+                self._cleaner.start()
+
             self._engine = engine
             return engine
 
@@ -77,6 +89,9 @@ class EngineLifecycle:
         with self._lock:
             if self._engine is None:
                 return
+            if self._cleaner is not None:
+                self._cleaner.stop()
+                self._cleaner = None
             self._engine.object_storage.close()
             self._engine = None
             self._bucket_last_used.clear()

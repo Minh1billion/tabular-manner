@@ -1,6 +1,7 @@
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import polars as pl
@@ -110,6 +111,12 @@ class S3ResourceStorageRepository(ResourceStorageRepository):
         object_key = self._resolve_key(key, bucket)
         return f"s3://{self._bucket_name}/{object_key}"
 
+    def _staging_prefix(self) -> str:
+        return "/".join(segment for segment in (self._root_prefix, ".staging") if segment)
+
+    def _staging_key(self) -> str:
+        return f"{self._staging_prefix()}/{uuid.uuid4().hex}"
+
     @contextmanager
     def write_target(self, key: str, bucket: str | None = None) -> Iterator[str]:
         scope = current_scope()
@@ -118,7 +125,7 @@ class S3ResourceStorageRepository(ResourceStorageRepository):
             return
 
         object_key = self._resolve_key(key, bucket)
-        staging_key = f"{object_key}.tmp-{uuid.uuid4().hex}"
+        staging_key = self._staging_key()
 
         def finalize() -> None:
             self._client.copy({"Bucket": self._bucket_name, "Key": staging_key}, self._bucket_name, object_key)
@@ -240,3 +247,24 @@ class S3ResourceStorageRepository(ResourceStorageRepository):
         except self._client.exceptions.ClientError as exc:
             raise KeyError(f"No resource found under key '{key}'") from exc
         self._client.delete_object(Bucket=self._bucket_name, Key=object_key)
+
+    def cleanup_stale(self, older_than: timedelta) -> int:
+        cutoff = datetime.now(timezone.utc) - older_than
+        removed = 0
+
+        objects = self._client.get_paginator("list_objects_v2")
+        for page in objects.paginate(Bucket=self._bucket_name, Prefix=f"{self._staging_prefix()}/"):
+            for obj in page.get("Contents", []):
+                if obj["LastModified"] < cutoff:
+                    self._client.delete_object(Bucket=self._bucket_name, Key=obj["Key"])
+                    removed += 1
+
+        uploads = self._client.get_paginator("list_multipart_uploads")
+        for page in uploads.paginate(Bucket=self._bucket_name, Prefix=self._root_prefix):
+            for upload in page.get("Uploads", []):
+                if upload["Initiated"] < cutoff and upload["Key"].endswith(".parquet"):
+                    self._client.abort_multipart_upload(
+                        Bucket=self._bucket_name, Key=upload["Key"], UploadId=upload["UploadId"]
+                    )
+                    removed += 1
+        return removed

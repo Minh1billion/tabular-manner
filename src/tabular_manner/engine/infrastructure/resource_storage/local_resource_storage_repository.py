@@ -1,7 +1,10 @@
 import os
+import re
+import time
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -11,6 +14,9 @@ import pyarrow.parquet as pq
 from ...application.ports.resource_storage_repository import ResourceStorageRepository
 from ...domain.bucket import check_bucket_name
 from ..atomic import atomic_path, commit_file
+
+
+_STALE_TMP = re.compile(r"\.tmp-[0-9a-f]{32}$")
 
 
 class LocalResourceStorageRepository(ResourceStorageRepository):
@@ -110,3 +116,19 @@ class LocalResourceStorageRepository(ResourceStorageRepository):
         if not path.exists():
             raise KeyError(f"No resource found under key '{key}'")
         path.unlink()
+
+    def cleanup_stale(self, older_than: timedelta) -> int:
+        cutoff = time.time() - older_than.total_seconds()
+        removed = 0
+        for dirpath, _, filenames in os.walk(self._root):
+            for name in filenames:
+                if not _STALE_TMP.search(name):
+                    continue
+                path = os.path.join(dirpath, name)
+                try:
+                    if os.stat(path).st_mtime < cutoff:
+                        os.remove(path)
+                        removed += 1
+                except FileNotFoundError:
+                    continue
+        return removed
