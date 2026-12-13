@@ -117,6 +117,7 @@ class FetchParquet(SourceIO):
     category = "io"
     required = {"path": str}
     optional = {**SourceIO.optional, "columns": ((list, str), None), "n_rows": (int, None)}
+    empty_as_none = ("columns",)
     context = ("reader_factory",)
 
     def _stream(self) -> pl.LazyFrame:

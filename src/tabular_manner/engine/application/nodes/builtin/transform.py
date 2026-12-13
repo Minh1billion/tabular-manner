@@ -138,8 +138,6 @@ class GroupBy(Transform):
 
     def validate(self):
         super().validate()
-        if not self.aggregations:
-            raise ValueError("'aggregations' must not be empty")
         for column, agg in self.aggregations.items():
             if not isinstance(column, str) or not isinstance(agg, str):
                 raise TypeError("'aggregations' keys and values must be strings")
@@ -222,6 +220,7 @@ class DropNulls(Transform):
     category = "transform"
     param_meta = {"columns": pm.columns()}
     optional = {"columns": ((list, str), None)}
+    empty_as_none = ("columns",)
 
     def _apply(self, lf: pl.LazyFrame) -> pl.LazyFrame:
         return lf.drop_nulls(subset=self.columns)
@@ -233,6 +232,7 @@ class DropDuplicates(Transform):
     category = "transform"
     param_meta = {"subset": pm.columns(), "keep": pm.enum(KEEP_MODES)}
     optional = {"subset": ((list, str), None), "keep": (str, "first")}
+    empty_as_none = ("subset",)
 
     def validate(self):
         super().validate()
@@ -252,10 +252,10 @@ class Rename(Transform):
 
     def validate(self):
         super().validate()
-        if not self.mapping:
-            raise ValueError("'mapping' must not be empty")
         if not all(isinstance(k, str) and isinstance(v, str) for k, v in self.mapping.items()):
             raise TypeError("'mapping' keys and values must be strings")
+        if any(not k.strip() or not v.strip() for k, v in self.mapping.items()):
+            raise ValueError("'mapping' names must not be blank")
 
     def _apply(self, lf: pl.LazyFrame) -> pl.LazyFrame:
         return lf.rename(self.mapping)
@@ -282,8 +282,6 @@ class Cast(Transform):
 
     def validate(self):
         super().validate()
-        if not self.types:
-            raise ValueError("'types' must not be empty")
         for column, dtype_name in self.types.items():
             if not isinstance(column, str) or not isinstance(dtype_name, str):
                 raise TypeError("'types' keys and values must be strings")
@@ -421,6 +419,7 @@ class StrReplace(Transform):
     param_meta = {"columns": pm.columns("string")}
     required = {"columns": (list, str), "pattern": str, "value": str}
     allow_empty = ("value",)
+    allow_blank = ("pattern",)
     optional = {"literal": (bool, False)}
 
     def _apply(self, lf: pl.LazyFrame) -> pl.LazyFrame:
@@ -477,6 +476,11 @@ class AddRowIndex(Transform):
     category = "transform"
     optional = {"index_name": (str, "index"), "offset": (int, 0)}
 
+    def validate(self):
+        super().validate()
+        if not self.index_name.strip():
+            raise ValueError("'index_name' must not be empty")
+
     def _apply(self, lf: pl.LazyFrame) -> pl.LazyFrame:
         return lf.with_row_index(name=self.index_name, offset=self.offset)
 
@@ -491,8 +495,6 @@ class Bin(Transform):
 
     def validate(self):
         super().validate()
-        if not self.breaks:
-            raise ValueError("'breaks' must not be empty")
         if self.labels is not None and len(self.labels) != len(self.breaks) + 1:
             raise ValueError("'labels' must have exactly len(breaks) + 1 entries")
 
@@ -507,6 +509,7 @@ class ExtractRegex(Transform):
     category = "transform"
     param_meta = {"column": pm.column("string")}
     required = {"column": str, "pattern": str}
+    allow_blank = ("pattern",)
     optional = {"group": (int, 1), "output_column": (str, None)}
 
     def _apply(self, lf: pl.LazyFrame) -> pl.LazyFrame:
@@ -557,6 +560,7 @@ class Unpivot(Transform):
         "variable_name": (str, None),
         "value_name": (str, None),
     }
+    empty_as_none = ("index", "on")
 
     def _apply(self, lf: pl.LazyFrame) -> pl.LazyFrame:
         return lf.unpivot(
@@ -578,11 +582,6 @@ class MapValues(Transform):
     }
     required = {"column": str, "mapping": dict}
     optional = {"default": (object, None)}
-
-    def validate(self):
-        super().validate()
-        if not self.mapping:
-            raise ValueError("'mapping' must not be empty")
 
     def _apply(self, lf: pl.LazyFrame) -> pl.LazyFrame:
         if self.default is not None:

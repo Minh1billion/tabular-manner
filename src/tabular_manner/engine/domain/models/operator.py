@@ -19,6 +19,8 @@ class Operator(ABC):
     required: ClassVar[dict[str, TypeSpec]] = {}
     optional: ClassVar[dict[str, tuple[TypeSpec, Any]]] = {}
     allow_empty: ClassVar[tuple[str, ...]] = ()
+    allow_blank: ClassVar[tuple[str, ...]] = ()
+    empty_as_none: ClassVar[tuple[str, ...]] = ()
     context: ClassVar[tuple[str, ...]] = ()
     default_port: ClassVar[str] = "out"
     ports: ClassVar[tuple[str, ...] | None] = None
@@ -65,19 +67,42 @@ class Operator(ABC):
             return f"list[{spec[1].__name__}]"
         return spec.__name__
 
+    def _check_not_blank(self, field_name: str, value: Any) -> None:
+        if isinstance(value, str):
+            if value == "":
+                raise ValueError(f"'{field_name}' is required")
+            if not value.strip() and field_name not in self.allow_blank:
+                raise ValueError(f"'{field_name}' must not be empty")
+            return
+        if isinstance(value, (list, dict)) and not value:
+            raise ValueError(f"'{field_name}' must not be empty")
+        self._check_entries(field_name, value)
+
+    def _check_entries(self, field_name: str, value: Any) -> None:
+        if field_name in self.allow_blank or not isinstance(value, list):
+            return
+        if any(isinstance(item, str) and not item.strip() for item in value):
+            raise ValueError(f"'{field_name}' must not contain blank entries")
+
     def validate(self):
         for field_name, spec in self.required.items():
-            if field_name not in self.params or (self.params[field_name] == "" and field_name not in self.allow_empty):
+            if field_name not in self.params:
                 raise ValueError(f"'{field_name}' is required")
             value = self.params[field_name]
+            if field_name not in self.allow_empty:
+                self._check_not_blank(field_name, value)
             if not self._check_type(value, spec):
                 raise TypeError(f"'{field_name}' must be of type {self._type_name(spec)}")
             setattr(self, field_name, value)
 
         for field_name, (spec, default) in self.optional.items():
             value = self.params.get(field_name, default)
+            if field_name in self.empty_as_none and isinstance(value, list) and not value:
+                value = None
             if value is not None and not self._check_type(value, spec):
                 raise TypeError(f"'{field_name}' must be of type {self._type_name(spec)}")
+            if field_name not in self.allow_empty:
+                self._check_entries(field_name, value)
             setattr(self, field_name, value)
 
     def bind(self, resources: dict[str, object]) -> None:
