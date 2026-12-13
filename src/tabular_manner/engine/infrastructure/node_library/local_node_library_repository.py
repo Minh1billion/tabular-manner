@@ -3,6 +3,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from ...application.ports.node_library_repository import NodeLibraryRepository
+from ...domain.bucket import check_bucket_name
 from ...domain.models.custom_node import CustomNodeDefinition
 
 
@@ -13,7 +14,7 @@ class LocalNodeLibraryRepository(NodeLibraryRepository):
         self._root.mkdir(parents=True, exist_ok=True)
 
     def _resolve_bucket_dir(self, bucket: str | None = None) -> Path:
-        bucket_name = bucket or "default"
+        bucket_name = check_bucket_name(bucket) or "default"
         parts = [bucket_name]
         if self._namespace:
             parts.append(self._namespace)

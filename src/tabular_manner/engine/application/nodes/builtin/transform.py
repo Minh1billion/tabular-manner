@@ -48,6 +48,7 @@ class Transform(Operator):
 
 @NodeRegistry.register("select")
 class Select(Transform):
+    preserves_rows = True
     label = "Select Columns"
     category = "transform"
     param_meta = {"columns": pm.columns()}
@@ -59,6 +60,7 @@ class Select(Transform):
 
 @NodeRegistry.register("drop")
 class Drop(Transform):
+    preserves_rows = True
     label = "Drop Columns"
     category = "transform"
     param_meta = {"columns": pm.columns()}
@@ -150,6 +152,7 @@ class GroupBy(Transform):
 
 @NodeRegistry.register("log")
 class Log(Transform):
+    preserves_rows = True
     label = "Log Transform"
     category = "transform"
     param_meta = {"columns": pm.columns("numeric")}
@@ -169,6 +172,7 @@ class Log(Transform):
 
 @NodeRegistry.register("zscore_normalize")
 class ZScoreNormalize(Transform):
+    preserves_rows = True
     label = "Z-Score Normalize"
     category = "transform"
     param_meta = {"columns": pm.columns("numeric")}
@@ -180,6 +184,7 @@ class ZScoreNormalize(Transform):
 
 @NodeRegistry.register("minmax_normalize")
 class MinMaxNormalize(Transform):
+    preserves_rows = True
     label = "Min-Max Normalize"
     category = "transform"
     param_meta = {"columns": pm.columns("numeric")}
@@ -193,6 +198,7 @@ class MinMaxNormalize(Transform):
 
 @NodeRegistry.register("fill_mean")
 class FillMean(Transform):
+    preserves_rows = True
     label = "Fill Missing (Mean)"
     category = "transform"
     param_meta = {"columns": pm.columns("numeric")}
@@ -204,6 +210,7 @@ class FillMean(Transform):
 
 @NodeRegistry.register("fill_null")
 class FillNull(Transform):
+    preserves_rows = True
     label = "Fill Missing (Value)"
     category = "transform"
     param_meta = {"columns": pm.columns(), "value": pm.value_like("columns")}
@@ -245,6 +252,7 @@ class DropDuplicates(Transform):
 
 @NodeRegistry.register("rename")
 class Rename(Transform):
+    preserves_rows = True
     label = "Rename Columns"
     category = "transform"
     param_meta = {"mapping": pm.mapping(pm.column(), pm.text())}
@@ -263,6 +271,7 @@ class Rename(Transform):
 
 @NodeRegistry.register("sort")
 class Sort(Transform):
+    preserves_rows = True
     label = "Sort Rows"
     category = "transform"
     param_meta = {"by": pm.columns()}
@@ -275,6 +284,7 @@ class Sort(Transform):
 
 @NodeRegistry.register("cast")
 class Cast(Transform):
+    preserves_rows = True
     label = "Cast Column Type"
     category = "transform"
     param_meta = {"types": pm.mapping(pm.column(), pm.enum(pm.DTYPE_NAMES))}
@@ -295,6 +305,7 @@ class Cast(Transform):
 
 @NodeRegistry.register("abs")
 class Abs(Transform):
+    preserves_rows = True
     label = "Absolute Value"
     category = "transform"
     param_meta = {"columns": pm.columns("numeric")}
@@ -306,6 +317,7 @@ class Abs(Transform):
 
 @NodeRegistry.register("round")
 class Round(Transform):
+    preserves_rows = True
     label = "Round"
     category = "transform"
     param_meta = {"columns": pm.columns("numeric")}
@@ -318,6 +330,7 @@ class Round(Transform):
 
 @NodeRegistry.register("clip")
 class Clip(Transform):
+    preserves_rows = True
     label = "Clip Values"
     category = "transform"
     param_meta = {"columns": pm.columns("numeric")}
@@ -335,6 +348,7 @@ class Clip(Transform):
 
 @NodeRegistry.register("sqrt")
 class Sqrt(Transform):
+    preserves_rows = True
     label = "Square Root"
     category = "transform"
     param_meta = {"columns": pm.columns("numeric")}
@@ -346,6 +360,7 @@ class Sqrt(Transform):
 
 @NodeRegistry.register("power")
 class Power(Transform):
+    preserves_rows = True
     label = "Power"
     category = "transform"
     param_meta = {"columns": pm.columns("numeric")}
@@ -357,6 +372,7 @@ class Power(Transform):
 
 @NodeRegistry.register("fill_forward")
 class FillForward(Transform):
+    preserves_rows = True
     label = "Fill Missing (Forward)"
     category = "transform"
     param_meta = {"columns": pm.columns()}
@@ -368,6 +384,7 @@ class FillForward(Transform):
 
 @NodeRegistry.register("fill_backward")
 class FillBackward(Transform):
+    preserves_rows = True
     label = "Fill Missing (Backward)"
     category = "transform"
     param_meta = {"columns": pm.columns()}
@@ -379,6 +396,7 @@ class FillBackward(Transform):
 
 @NodeRegistry.register("str_case")
 class StrCase(Transform):
+    preserves_rows = True
     label = "Change Text Case"
     category = "transform"
     param_meta = {"columns": pm.columns("string"), "case": pm.enum(CASE_MODES)}
@@ -402,6 +420,7 @@ class StrCase(Transform):
 
 @NodeRegistry.register("str_strip")
 class StrStrip(Transform):
+    preserves_rows = True
     label = "Strip Whitespace"
     category = "transform"
     param_meta = {"columns": pm.columns("string")}
@@ -414,6 +433,7 @@ class StrStrip(Transform):
 
 @NodeRegistry.register("str_replace")
 class StrReplace(Transform):
+    preserves_rows = True
     label = "Replace Text"
     category = "transform"
     param_meta = {"columns": pm.columns("string")}
@@ -430,6 +450,7 @@ class StrReplace(Transform):
 
 @NodeRegistry.register("rank")
 class Rank(Transform):
+    preserves_rows = True
     label = "Rank"
     category = "transform"
     param_meta = {"columns": pm.columns(), "method": pm.enum(RANK_METHODS)}
@@ -449,6 +470,7 @@ class Rank(Transform):
 
 @NodeRegistry.register("cumulative_sum")
 class CumulativeSum(Transform):
+    preserves_rows = True
     label = "Cumulative Sum"
     category = "transform"
     param_meta = {"columns": pm.columns("numeric")}
@@ -461,6 +483,7 @@ class CumulativeSum(Transform):
 
 @NodeRegistry.register("shift")
 class Shift(Transform):
+    preserves_rows = True
     label = "Shift (Lag/Lead)"
     category = "transform"
     param_meta = {"columns": pm.columns()}
@@ -472,6 +495,7 @@ class Shift(Transform):
 
 @NodeRegistry.register("add_row_index")
 class AddRowIndex(Transform):
+    preserves_rows = True
     label = "Add Row Index"
     category = "transform"
     optional = {"index_name": (str, "index"), "offset": (int, 0)}
@@ -487,6 +511,7 @@ class AddRowIndex(Transform):
 
 @NodeRegistry.register("bin")
 class Bin(Transform):
+    preserves_rows = True
     label = "Bin Into Ranges"
     category = "transform"
     param_meta = {"column": pm.column("numeric")}
@@ -505,6 +530,7 @@ class Bin(Transform):
 
 @NodeRegistry.register("extract_regex")
 class ExtractRegex(Transform):
+    preserves_rows = True
     label = "Extract via Regex"
     category = "transform"
     param_meta = {"column": pm.column("string")}
@@ -519,6 +545,7 @@ class ExtractRegex(Transform):
 
 @NodeRegistry.register("parse_date")
 class ParseDate(Transform):
+    preserves_rows = True
     label = "Parse Date"
     category = "transform"
     param_meta = {"columns": pm.columns("string")}
@@ -531,6 +558,7 @@ class ParseDate(Transform):
 
 @NodeRegistry.register("date_part")
 class DatePart(Transform):
+    preserves_rows = True
     label = "Extract Date Part"
     category = "transform"
     param_meta = {"column": pm.column("temporal"), "part": pm.enum(DATE_PARTS)}
@@ -573,6 +601,7 @@ class Unpivot(Transform):
 
 @NodeRegistry.register("map_values")
 class MapValues(Transform):
+    preserves_rows = True
     label = "Map Values"
     category = "transform"
     param_meta = {
@@ -622,6 +651,7 @@ class Filter(_ExpressionTransform):
 
 @NodeRegistry.register("derive")
 class Derive(_ExpressionTransform):
+    preserves_rows = True
     label = "Derive Column"
     category = "transform"
     required = {**_ExpressionTransform.required, "column": str}

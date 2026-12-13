@@ -25,3 +25,32 @@ def test_float_params_accept_integers(operator_cls, params):
 def test_float_params_reject_booleans():
     with pytest.raises(TypeError):
         Power(columns=["a"], exponent=True)
+
+
+@pytest.mark.parametrize("value", [True, False])
+def test_int_params_reject_booleans(value):
+    from tabular_manner.engine.application.nodes.builtin.transform import Limit
+
+    with pytest.raises(TypeError, match="must be of type int"):
+        Limit(n=value)
+
+
+def test_int_params_still_accept_integers():
+    from tabular_manner.engine.application.nodes.builtin.transform import Limit
+
+    assert Limit(n=0).n == 0
+    assert Limit(n=5).n == 5
+
+
+def test_list_of_int_rejects_boolean_elements():
+    from tabular_manner.engine.domain.models.operator import Operator
+
+    assert Operator._check_type([1, 2], (list, int)) is True
+    assert Operator._check_type([1, True], (list, int)) is False
+
+
+def test_bool_spec_is_unchanged():
+    from tabular_manner.engine.domain.models.operator import Operator
+
+    assert Operator._check_type(True, bool) is True
+    assert Operator._check_type(1, bool) is False

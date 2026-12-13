@@ -28,14 +28,18 @@ class TraversalStep:
         return not self.next_ids
 
 
-def _track(node_id: str, sources: list[Plan], result: Plan) -> Plan:
+def _track(node_id: str, sources: list[Plan], result: Plan, preserves_rows: bool = False) -> Plan:
     if len(sources) == 1 and result.handle is sources[0].handle:
         return result
     upstream = (node for source in sources for node in source.meta.get(LINEAGE_META_KEY, ()))
     lineage = (*dict.fromkeys(upstream), node_id)
     tracker = result.meta.get(TRACKER_META_KEY)
     if tracker is not None:
-        result = result.with_handle(tracker.tap(result.handle, node_id))
+        previous = sources[0].meta.get(LINEAGE_META_KEY, ()) if len(sources) == 1 else ()
+        if preserves_rows and previous:
+            tracker.alias(node_id, previous[-1])
+        else:
+            result = result.with_handle(tracker.tap(result.handle, node_id))
     return result.with_meta(**{LINEAGE_META_KEY: lineage})
 
 
@@ -55,7 +59,7 @@ class Node:
         if not self.operator.fan_in:
             if not self.operator.supports_progress:
                 result_plan, port = self.operator.forward(plan)
-                result_plan = _track(self.id, [plan], result_plan)
+                result_plan = _track(self.id, [plan], result_plan, self.operator.preserves_rows)
                 yield {"kind": "result", "plan": result_plan, "next_ids": self.out_ports.get(port, [])}
                 return
 

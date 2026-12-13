@@ -23,6 +23,7 @@ class EngineSettings:
     max_cached_graphs: int = 128
     bucket_idle_ttl: timedelta | None = None
     warm_buckets: tuple[str, ...] = ()
+    allowed_roots: tuple[str, ...] | None = None
 
 
 class EngineLifecycle:
@@ -58,8 +59,8 @@ class EngineLifecycle:
 
             engine = build_engine(
                 object_storage=object_storage,
-                reader_factory=ReaderFactory(),
-                writer_factory=WriterFactory(),
+                reader_factory=ReaderFactory(allowed_roots=self._settings.allowed_roots),
+                writer_factory=WriterFactory(allowed_roots=self._settings.allowed_roots),
                 storage_root=self._settings.storage_root,
                 max_cached_graphs=self._settings.max_cached_graphs,
             )

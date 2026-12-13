@@ -9,6 +9,7 @@ import polars as pl
 import pyarrow.parquet as pq
 
 from ...application.ports.resource_storage_repository import ResourceStorageRepository
+from ...domain.bucket import check_bucket_name
 from ..atomic import atomic_path
 
 
@@ -25,7 +26,7 @@ class LocalResourceStorageRepository(ResourceStorageRepository):
         return None
 
     def _resolve_bucket_dir(self, bucket: str | None = None) -> Path:
-        bucket_name = bucket or "default"
+        bucket_name = check_bucket_name(bucket) or "default"
         parts = [bucket_name]
         if self._namespace:
             parts.append(self._namespace)

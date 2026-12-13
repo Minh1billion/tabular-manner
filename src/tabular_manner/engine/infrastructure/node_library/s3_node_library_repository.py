@@ -2,6 +2,7 @@ import json
 from dataclasses import asdict
 
 from ...application.ports.node_library_repository import NodeLibraryRepository
+from ...domain.bucket import check_bucket_name
 from ...domain.models.custom_node import CustomNodeDefinition
 from ..s3.config import build_boto3_client
 
@@ -36,10 +37,12 @@ class S3NodeLibraryRepository(NodeLibraryRepository):
     def _key(self, name: str, bucket: str | None = None) -> str:
         if not name or not name.strip() or "/" in name or name in (".", ".."):
             raise ValueError(f"Invalid name '{name}'")
+        bucket = check_bucket_name(bucket)
         segments = [segment for segment in (self._root_prefix, bucket, self._namespace, f"{name}.json") if segment]
         return "/".join(segments)
 
     def _prefix(self, bucket: str | None = None) -> str:
+        bucket = check_bucket_name(bucket)
         segments = [segment for segment in (self._root_prefix, bucket, self._namespace) if segment]
         prefix = "/".join(segments)
         return f"{prefix}/" if prefix else ""
