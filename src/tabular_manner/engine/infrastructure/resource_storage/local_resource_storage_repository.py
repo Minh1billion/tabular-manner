@@ -10,7 +10,7 @@ import pyarrow.parquet as pq
 
 from ...application.ports.resource_storage_repository import ResourceStorageRepository
 from ...domain.bucket import check_bucket_name
-from ..atomic import atomic_path
+from ..atomic import atomic_path, commit_file
 
 
 class LocalResourceStorageRepository(ResourceStorageRepository):
@@ -91,7 +91,7 @@ class LocalResourceStorageRepository(ResourceStorageRepository):
                 with atomic_path(str(path)) as target:
                     lf.sink_parquet(target, mkdir=True)
             else:
-                os.replace(tmp_path, path)
+                commit_file(str(tmp_path), str(path))
 
     def get_object(self, key: str, bucket: str | None = None) -> str:
         path = self._resolve_object_path(key, bucket)

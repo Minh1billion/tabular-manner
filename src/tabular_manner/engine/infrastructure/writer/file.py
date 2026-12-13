@@ -10,7 +10,7 @@ import pyarrow.parquet as pq
 
 from ...application.io.defaults import CHUNK_ROWS, FILE_FORMATS, PROGRESS_THRESHOLD_ROWS
 from ...application.ports.writer_adapter import WriterAdapter
-from ..atomic import atomic_path
+from ..atomic import atomic_path, commit_file
 
 
 class FileWriterAdapter(WriterAdapter):
@@ -120,7 +120,7 @@ class FileWriterAdapter(WriterAdapter):
                 tmp_path.unlink(missing_ok=True)
                 self.execute(lf)
             else:
-                os.replace(tmp_path, path)
+                commit_file(str(tmp_path), str(path))
 
     @staticmethod
     def _close_writers(parquet_writer, ipc_writer, csv_file) -> None:
