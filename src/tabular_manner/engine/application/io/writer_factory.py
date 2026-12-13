@@ -3,6 +3,7 @@ from pathlib import Path
 
 import polars as pl
 
+from ...infrastructure.tmp_journal import TmpJournal
 from ..ports.writer_adapter import WriterAdapter
 from .path_policy import ensure_path_allowed, normalize_roots
 
@@ -12,7 +13,9 @@ class WriterFactory:
         self,
         adapters: dict[str, type[WriterAdapter]] | None = None,
         allowed_roots: Iterable[str | Path] | None = None,
+        journal: TmpJournal | None = None,
     ):
+        self._journal = journal
         self._allowed_roots = normalize_roots(allowed_roots)
         self._adapters: dict[str, type[WriterAdapter]] = dict(self._default_adapters())
         if adapters:
@@ -39,7 +42,10 @@ class WriterFactory:
             raise KeyError(f"Unknown writer kind '{kind}'. Available: {list(self._adapters)}")
         if kind == "file":
             ensure_path_allowed(params.get("path"), self._allowed_roots)
-        return self._adapters[kind](**params)
+        adapter = self._adapters[kind](**params)
+        if kind == "file":
+            adapter.journal = self._journal
+        return adapter
 
     def write(self, kind: str, lf: pl.LazyFrame, **params) -> None:
         self.create(kind, **params).execute(lf)

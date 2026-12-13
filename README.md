@@ -111,6 +111,21 @@ for event in engine.execution.validate(spec):
 <img src="https://raw.githubusercontent.com/Minh1billion/tabular-manner/main/docs/diagrams/schema-inference.svg" alt="Schema inference" width="100%">
 </details>
 
+### Interrupting a blocking step
+
+`execute` cancels cooperatively: it checks `cancel_check` between steps and before publishing outputs, but it cannot interrupt a Polars call that is already running. `run_isolated` runs the pipeline in a child process and kills it if it does not stop within `cancel_grace` seconds:
+
+```python
+from tabular_manner.engine.isolation import run_isolated
+from tabular_manner.engine.lifecycle import EngineSettings
+
+if __name__ == "__main__":
+    for event in run_isolated(EngineSettings(), spec, cancel_check=lambda: False, cancel_grace=1.0):
+        print(event["event"])
+```
+
+Rows already written to a database cannot be rolled back by cancelling. A killed run can leave temporary files or incomplete S3 uploads; `EngineLifecycle` removes those older than `cleanup_min_age`. Uploads to S3 buckets other than the engine's own are not swept, so set an `AbortIncompleteMultipartUpload` lifecycle rule on them.
+
 ## Pipelines
 
 A pipeline has `nodes` (`id`, `type`, `params`) and `connections` (`from`, `to`). It needs at least one source and no cycles. Branch by connecting one node to several others. A `join` names its inputs with `into`.

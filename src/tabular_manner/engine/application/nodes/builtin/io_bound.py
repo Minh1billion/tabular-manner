@@ -347,6 +347,7 @@ class PushArrow(SinkIO):
 @NodeRegistry.register("push_postgres")
 class PushPostgres(SinkIO):
     label = "Export Postgres"
+    revocable = False
     category = "io"
     required = {"dsn": str, "table": str}
     optional = {"if_table_exists": (str, "append")}

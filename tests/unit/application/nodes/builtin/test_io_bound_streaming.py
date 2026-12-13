@@ -10,8 +10,8 @@ from tabular_manner.engine.application.nodes.builtin.io_bound import (
     PushParquet,
     PushPostgres,
 )
-from tabular_manner.engine.application.runtime.progress import SOURCE_ROWS_KEY
 from tabular_manner.engine.application.ports.resource_storage_repository import ResourceStorageRepository
+from tabular_manner.engine.application.runtime.progress import SOURCE_ROWS_KEY
 from tabular_manner.engine.domain.models.plan import Plan
 from tabular_manner.engine.infrastructure.resource_storage.local_resource_storage_repository import (
     LocalResourceStorageRepository,
@@ -201,7 +201,8 @@ class TestPushInternalNonStreamingBackend:
 
 class TestProgressMode:
     def _node(self, cls, tmp_path, writer_factory, **params):
-        node = cls(name="push", path=str(tmp_path / "out.parquet"), chunk_rows=1_000, progress_threshold_rows=100, **params)
+        path = str(tmp_path / "out.parquet")
+        node = cls(name="push", path=path, chunk_rows=1_000, progress_threshold_rows=100, **params)
         node.bind({"writer_factory": writer_factory})
         return node
 

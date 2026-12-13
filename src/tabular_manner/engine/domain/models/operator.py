@@ -32,6 +32,7 @@ class Operator(ABC):
     supports_progress: ClassVar[bool] = False
     is_sink: ClassVar[bool] = False
     preserves_rows: ClassVar[bool] = False
+    revocable: ClassVar[bool] = True  # False when a sink writes outside the commit scope
     param_meta: ClassVar[dict[str, dict[str, Any]]] = {}
 
     def __init_subclass__(cls, **kwargs):

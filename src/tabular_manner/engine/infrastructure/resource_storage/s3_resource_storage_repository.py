@@ -1,6 +1,7 @@
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import polars as pl
@@ -110,6 +111,12 @@ class S3ResourceStorageRepository(ResourceStorageRepository):
         object_key = self._resolve_key(key, bucket)
         return f"s3://{self._bucket_name}/{object_key}"
 
+    def _staging_prefix(self) -> str:
+        return "/".join(segment for segment in (self._root_prefix, ".staging") if segment)
+
+    def _staging_key(self) -> str:
+        return f"{self._staging_prefix()}/{uuid.uuid4().hex}"
+
     @contextmanager
     def write_target(self, key: str, bucket: str | None = None) -> Iterator[str]:
         scope = current_scope()
@@ -118,7 +125,7 @@ class S3ResourceStorageRepository(ResourceStorageRepository):
             return
 
         object_key = self._resolve_key(key, bucket)
-        staging_key = f"{object_key}.tmp-{uuid.uuid4().hex}"
+        staging_key = self._staging_key()
 
         def finalize() -> None:
             self._client.copy({"Bucket": self._bucket_name, "Key": staging_key}, self._bucket_name, object_key)
@@ -168,6 +175,9 @@ class S3ResourceStorageRepository(ResourceStorageRepository):
             parts.append({"ETag": response["ETag"], "PartNumber": part_number})
             part_number += 1
 
+        def abort_upload() -> None:
+            self._client.abort_multipart_upload(Bucket=self._bucket_name, Key=object_key, UploadId=upload_id)
+
         try:
             for batch in lf.collect_batches(chunk_size=chunk_size):
                 if not wrote_any_batch:
@@ -181,40 +191,34 @@ class S3ResourceStorageRepository(ResourceStorageRepository):
                 processed += batch.height
                 flush_part()
                 yield {"processed": processed, "total": total}
+            if writer is not None:
+                writer.close()
+                flush_part(final=True)
         except BaseException:
             if writer is not None:
                 writer.close()
             if upload_id is not None:
-                self._client.abort_multipart_upload(Bucket=self._bucket_name, Key=object_key, UploadId=upload_id)
+                abort_upload()
             raise
+
+        if not wrote_any_batch:
+            with self.write_target(key, bucket) as target:
+                lf.sink_parquet(target, storage_options=self.storage_options)
+            return
+
+        def finalize() -> None:
+            self._client.complete_multipart_upload(
+                Bucket=self._bucket_name,
+                Key=object_key,
+                UploadId=upload_id,
+                MultipartUpload={"Parts": parts},
+            )
+
+        scope = current_scope()
+        if scope is None:
+            finalize()
         else:
-            if not wrote_any_batch:
-                with self.write_target(key, bucket) as target:
-                    lf.sink_parquet(target, storage_options=self.storage_options)
-                return
-            writer.close()
-            flush_part(final=True)
-            final_upload_id = upload_id
-            final_parts = list(parts)
-
-            def finalize() -> None:
-                self._client.complete_multipart_upload(
-                    Bucket=self._bucket_name,
-                    Key=object_key,
-                    UploadId=final_upload_id,
-                    MultipartUpload={"Parts": final_parts},
-                )
-
-            def abort() -> None:
-                self._client.abort_multipart_upload(
-                    Bucket=self._bucket_name, Key=object_key, UploadId=final_upload_id
-                )
-
-            scope = current_scope()
-            if scope is None:
-                finalize()
-            else:
-                scope.defer(finalize, abort)
+            scope.defer(finalize, abort_upload)
 
     def get_object(self, key: str, bucket: str | None = None) -> str:
         object_key = self._resolve_key(key, bucket)
@@ -240,3 +244,31 @@ class S3ResourceStorageRepository(ResourceStorageRepository):
         except self._client.exceptions.ClientError as exc:
             raise KeyError(f"No resource found under key '{key}'") from exc
         self._client.delete_object(Bucket=self._bucket_name, Key=object_key)
+
+    def _is_engine_key(self, object_key: str) -> bool:
+        # The bucket may be shared, so only uploads to staging or the resource namespace are ours.
+        if object_key.startswith(f"{self._staging_prefix()}/"):
+            return True
+        return not self._namespace or f"/{self._namespace}/" in f"/{object_key}"
+
+    def cleanup_stale(self, older_than: timedelta) -> int:
+        cutoff = datetime.now(timezone.utc) - older_than
+        removed = 0
+
+        objects = self._client.get_paginator("list_objects_v2")
+        for page in objects.paginate(Bucket=self._bucket_name, Prefix=f"{self._staging_prefix()}/"):
+            for obj in page.get("Contents", []):
+                if obj["LastModified"] < cutoff:
+                    self._client.delete_object(Bucket=self._bucket_name, Key=obj["Key"])
+                    removed += 1
+
+        uploads = self._client.get_paginator("list_multipart_uploads")
+        root = f"{self._root_prefix}/" if self._root_prefix else ""
+        for page in uploads.paginate(Bucket=self._bucket_name, Prefix=root):
+            for upload in page.get("Uploads", []):
+                if upload["Initiated"] < cutoff and self._is_engine_key(upload["Key"]):
+                    self._client.abort_multipart_upload(
+                        Bucket=self._bucket_name, Key=upload["Key"], UploadId=upload["UploadId"]
+                    )
+                    removed += 1
+        return removed
