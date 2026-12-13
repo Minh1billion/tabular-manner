@@ -197,6 +197,7 @@ Most operations also accept a `bucket` argument, which isolates datasets and cus
 
 ## Documentation
 
+- [Phân tích dự án bằng tiếng Việt](https://minh1billion.github.io/tabular-manner/project-analysis.html)
 - [API and node reference](https://minh1billion.github.io/tabular-manner/)
 - [Tabular Hub](https://github.com/Minh1billion/tabular-hub), a visual workflow builder built on this engine
 

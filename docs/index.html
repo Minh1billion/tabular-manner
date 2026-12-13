@@ -11,7 +11,7 @@
       rel="stylesheet"
     />
     <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="assets/style.css" />
+    <link rel="stylesheet" href="assets/style.css?v=34" />
   </head>
   <body>
     <header>
@@ -21,7 +21,8 @@
             >Tabular Manner</b
           ></a
         ><a href="#start">Start</a><a href="#spec">Pipeline</a
-        ><a href="#patterns">Patterns</a><a href="#nodes">Nodes</a
+        ><a href="#patterns">Patterns</a><a href="#execution">Execution</a
+        ><a href="#nodes">Nodes</a
         ><a href="#api">API</a
         ><a
           class="btn gh"
@@ -169,14 +170,109 @@ for e in engine.execution.execute(spec=spec):
       </div>
     </section>
 
+    <section id="execution">
+      <div class="wrap">
+        <h2>Execution explorer</h2>
+        <p class="sub">
+          Explore graph scheduling, fan-in, and lazy-plan traversal. This interactive demo simulates the graph flow; it does not run real datasets.
+        </p>
+        <div class="execute-demo">
+          <div class="execute-toolbar">
+            <button id="execute-run" class="tab execute-icon-button" type="button" aria-label="Run" title="Run">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 3.5v9l7-4.5z" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.6"/></svg>
+              <span class="visually-hidden">Run</span>
+            </button>
+            <button id="execute-pause" class="tab execute-icon-button" type="button" aria-label="Pause" title="Pause">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.5v9M11 3.5v9" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2"/></svg>
+              <span class="visually-hidden">Pause</span>
+            </button>
+            <button id="execute-back" class="tab execute-icon-button" type="button" aria-label="Step back" title="Step back" disabled>
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 3.5v9M12 3.5 5.5 8l6.5 4.5z" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.6"/></svg>
+              <span class="visually-hidden">Step back</span>
+            </button>
+            <button id="execute-next" class="tab execute-icon-button" type="button" aria-label="Step next" title="Step next">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M12 3.5v9M4 3.5 10.5 8 4 12.5z" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.6"/></svg>
+              <span class="visually-hidden">Step next</span>
+            </button>
+            <button id="execute-reset" class="tab execute-icon-button" type="button" aria-label="Reset" title="Reset">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.3 6A5 5 0 1 1 3 9M3.3 6V2.8M3.3 6h3.2" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"/></svg>
+              <span class="visually-hidden">Reset</span>
+            </button>
+            <span id="execute-status" class="execute-status">Ready</span>
+            <div class="execute-legend">
+              <span><i class="legend-dot waiting"></i>Waiting</span>
+              <span><i class="legend-dot active"></i>Processing</span>
+              <span><i class="legend-dot done"></i>Completed</span>
+            </div>
+            <div class="execute-view-toolbar" role="group" aria-label="Execution view">
+              <button class="tab" type="button" data-execution-view="queue">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3.5h2v2h-2zm4 0h7M2.5 8h2v2h-2zm4 0h7M2.5 12.5h2v2h-2zm4 0h7" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.2"/></svg>
+                Queue
+              </button>
+              <button class="tab on" type="button" data-execution-view="graph">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2h3v3H3zm7 0h3v3h-3zM6 3.5h4M4.5 5v6m7-6v6M3 11h3v3H3zm7 0h3v3h-3zm-4 1.5h4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+                Graph
+              </button>
+            </div>
+          </div>
+          <details class="execute-spec-panel">
+            <summary>Pipeline spec <span>JSON · edit graph</span></summary>
+            <p>Edit the graph and load it before running. This visual demo simulates scheduling; it does not read or write datasets.</p>
+            <textarea id="execute-spec" spellcheck="false" aria-label="Pipeline spec JSON"></textarea>
+            <div class="execute-spec-actions">
+              <button id="execute-apply" class="tab" type="button">Load spec</button>
+              <span id="execute-spec-message" role="status">Sample graph is ready.</span>
+            </div>
+          </details>
+          <div id="execute-view" class="execution-view"></div>
+          <div class="execute-pseudo-panel">
+            <div class="execute-pseudo-heading">
+              <div>
+                <h3><code>Graph.traverse()</code> pseudocode</h3>
+                <p id="execute-step-label">Waiting to start</p>
+              </div>
+              <span class="execute-pseudo-caption">Interactive traversal model</span>
+            </div>
+            <pre class="execute-pseudocode" aria-label="execute pseudocode"><code>
+<span class="pseudo-line" data-pseudo="frontier"><i>01</i><span class="pseudo-var" data-var="frontier" tabindex="0">frontier</span> = deque()</span>
+<span class="pseudo-line" data-pseudo="frontier"><i>02</i><b class="pseudo-keyword">for</b> entry_id <b class="pseudo-keyword">in</b> <span class="pseudo-var" data-var="graph" tabindex="0">graph</span>.entry_ids:</span>
+<span class="pseudo-line" data-pseudo="frontier"><i>03</i>    <span class="pseudo-var" data-var="frontier" tabindex="0">frontier</span>.append((entry_id, ENTRY_SOURCE, initial_plan))</span>
+<span class="pseudo-line" data-pseudo="loop"><i>04</i><b class="pseudo-keyword">while</b> <span class="pseudo-var" data-var="frontier" tabindex="0">frontier</span>:</span>
+<span class="pseudo-line" data-pseudo="pop"><i>05</i>    node_id, source_id, <span class="pseudo-var" data-var="plan" tabindex="0">plan</span> = <span class="pseudo-var" data-var="frontier" tabindex="0">frontier</span>.popleft()</span>
+<span class="pseudo-line" data-pseudo="started"><i>06</i>    <b class="pseudo-call">yield</b> (<span class="pseudo-string">"started"</span>, node_id, plan)</span>
+<span class="pseudo-line" data-pseudo="pop"><i>07</i>    <span class="pseudo-var" data-var="node" tabindex="0">node</span> = graph.nodes[node_id]</span>
+<span class="pseudo-line" data-pseudo="forward"><i>08</i>    <span class="pseudo-var" data-var="result" tabindex="0">result</span> = None</span>
+<span class="pseudo-line" data-pseudo="forward"><i>09</i>    stream = node.forward_streaming(source_id, plan)</span>
+<span class="pseudo-line" data-pseudo="forward"><i>10</i>    <b class="pseudo-keyword">for</b> item <b class="pseudo-keyword">in</b> stream:</span>
+<span class="pseudo-line" data-pseudo="forward"><i>11</i>        <b class="pseudo-keyword">if</b> item.kind == <span class="pseudo-string">"progress"</span>:</span>
+<span class="pseudo-line" data-pseudo="forward"><i>12</i>            <b class="pseudo-call">yield</b> progress(item)</span>
+<span class="pseudo-line" data-pseudo="forward"><i>13</i>        <b class="pseudo-keyword">else</b>: <span class="pseudo-var" data-var="result" tabindex="0">result</span> = item</span>
+<span class="pseudo-line" data-pseudo="fan_in"><i>14</i>    <b class="pseudo-keyword">if</b> <span class="pseudo-var" data-var="result" tabindex="0">result</span> <b class="pseudo-keyword">is None</b>: <b class="pseudo-keyword">continue</b></span>
+<span class="pseudo-line" data-pseudo="fan_in"><i>15</i>    <span class="pseudo-string"># fan-in awaits remaining inputs</span></span>
+<span class="pseudo-line" data-pseudo="forward"><i>16</i>    next_plan, next_ids = result</span>
+<span class="pseudo-line" data-pseudo="forward"><i>17</i>    step = TraversalStep(node_id, next_plan, next_ids)</span>
+<span class="pseudo-line" data-pseudo="forward"><i>18</i>    <b class="pseudo-call">yield</b> (<span class="pseudo-string">"completed"</span>, node_id, step)</span>
+<span class="pseudo-line" data-pseudo="enqueue"><i>19</i>    <b class="pseudo-keyword">for</b> next_id <b class="pseudo-keyword">in</b> next_ids:</span>
+<span class="pseudo-line" data-pseudo="enqueue"><i>20</i>        <span class="pseudo-var" data-var="frontier" tabindex="0">frontier</span>.append((next_id, node_id, next_plan))</span>
+<span class="pseudo-line" data-pseudo="complete"><i>21</i><span class="pseudo-string"># SinkIO may materialize the LazyFrame.</span></span></code></pre>
+            <p class="execute-pseudo-note">
+              Simplified traversal model: fan-in waits for every input before
+              <code>forward_many()</code>. The full execution lifecycle and event flow are below.
+            </p>
+          </div>
+          <div id="execute-tooltip" class="execute-tooltip" role="tooltip" hidden></div>
+        </div>
+      </div>
+    </section>
+    
     <section id="nodes">
       <div class="wrap">
         <h2>Nodes</h2>
-        <p class="sub">Click a node for details and an example.</p>
-        <div class="tools">
-          <input id="q" type="search" placeholder="Search nodes" /><span
-            id="tabs"
-          ></span>
+        <p class="sub">Browse by category or search; select a node for its parameters and example.</p>
+        <div class="tools node-tools">
+          <input id="q" type="search" placeholder="Search nodes" aria-label="Search nodes" />
+          <span id="tabs" role="group" aria-label="Filter nodes"></span>
+          <span id="node-count" role="status" aria-live="polite"></span>
         </div>
         <div class="grid nodes" id="grid"></div>
       </div>
@@ -224,7 +320,8 @@ for e in engine.execution.execute(spec=spec):
       </div>
     </footer>
     <dialog id="m"></dialog>
-    <script src="assets/diff.js"></script>
-    <script src="assets/app.js"></script>
+    <script src="assets/diff.js?v=11"></script>
+    <script src="assets/app.js?v=13"></script>
+    <script src="assets/execution-demo.js?v=10"></script>
   </body>
 </html>
