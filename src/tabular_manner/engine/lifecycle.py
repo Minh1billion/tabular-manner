@@ -1,3 +1,5 @@
+"""Start, stop and health-check an Engine, and drop per-bucket state that is no longer used."""
+
 import threading
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -13,6 +15,28 @@ from .maintenance import CombinedCleanable, StaleCleaner
 
 @dataclass(frozen=True)
 class EngineSettings:
+    """Configuration for EngineLifecycle.
+
+    Attributes:
+        backend (str): 'local' or 's3'
+        storage_root (str): folder for local storage
+        s3_bucket_name (str | None): S3 bucket
+        s3_root_prefix (str): key prefix inside the bucket
+        s3_region (str): S3 region
+        s3_endpoint_url (str | None): custom S3 endpoint
+        s3_access_key_id (str | None): S3 access key
+        s3_secret_access_key (str | None): S3 secret key
+        s3_allow_http (bool): allow plain-HTTP endpoints
+        s3_path_style (bool): use path-style S3 URLs
+        max_cached_graphs (int): compiled-pipeline cache size
+        bucket_idle_ttl (timedelta | None): idle time before a bucket is evicted, None disables eviction
+        warm_buckets (tuple[str, ...]): buckets whose custom nodes load at start
+        allowed_roots (tuple[str, ...] | None): folders that file nodes may access
+        cleanup_interval (timedelta | None): time between sweeps of stale temporary outputs, None turns sweeping off
+        cleanup_min_age (timedelta): only leftovers older than this are removed
+        journal_scope (str): sub-folder of the journal used by one process, empty for the main engine
+    """
+
     backend: str = "local"
     storage_root: str = ".tm"
     s3_bucket_name: str | None = None
@@ -33,11 +57,26 @@ class EngineSettings:
 
     @property
     def journal_root(self) -> Path:
+        """Folder where temporary-file journals are kept.
+
+        Returns:
+            Path: '<storage_root>/.journal'.
+        """
         return Path(self.storage_root) / ".journal"
 
 
 class EngineLifecycle:
+    """Owns one Engine, its stale-output cleaner and bucket usage; safe to call from several threads."""
+
     def __init__(self, settings: EngineSettings):
+        """Keep the settings; the engine itself is built by start().
+
+        Args:
+            settings (EngineSettings): configuration used by start()
+
+        Returns:
+            None: nothing.
+        """
         self._settings = settings
         self._engine: Engine | None = None
         self._cleaner: StaleCleaner | None = None
@@ -46,15 +85,26 @@ class EngineLifecycle:
 
     @property
     def engine(self) -> Engine:
+        """The running engine.
+
+        Returns:
+            Engine: engine created by start(); raises RuntimeError if not started.
+        """
         if self._engine is None:
             raise RuntimeError("EngineLifecycle has not been started")
         return self._engine
 
     def start(self) -> Engine:
+        """Create the engine once, preload the warm buckets and start the stale-output cleaner.
+
+        Returns:
+            Engine: the running engine, the same instance if already started.
+        """
         with self._lock:
             if self._engine is not None:
                 return self._engine
 
+            # Every temporary output is recorded in this journal, so a crash cannot leave unknown files behind.
             journal = TmpJournal(self._settings.journal_root / self._settings.journal_scope)
             object_storage = ObjectStorage(
                 journal=journal,
@@ -84,10 +134,10 @@ class EngineLifecycle:
                 self._bucket_last_used[bucket] = now
 
             if self._settings.cleanup_interval is not None:
+                # The cleaner watches the whole journal root, so it also sweeps entries left by other, killed,
+                # processes.
                 self._cleaner = StaleCleaner(
-                    CombinedCleanable(
-                        object_storage.resource_repository, TmpJournal(self._settings.journal_root)
-                    ),
+                    CombinedCleanable(object_storage.resource_repository, TmpJournal(self._settings.journal_root)),
                     interval=self._settings.cleanup_interval,
                     min_age=self._settings.cleanup_min_age,
                 )
@@ -97,6 +147,11 @@ class EngineLifecycle:
             return engine
 
     def stop(self) -> None:
+        """Stop the cleaner, close storage and discard the engine.
+
+        Returns:
+            None: nothing; does nothing if not started.
+        """
         with self._lock:
             if self._engine is None:
                 return
@@ -108,21 +163,40 @@ class EngineLifecycle:
             self._bucket_last_used.clear()
 
     def healthcheck(self) -> bool:
+        """Check that the engine can still reach its node storage.
+
+        Returns:
+            bool: True if started and node loading works, otherwise False.
+        """
         with self._lock:
             engine = self._engine
         if engine is None:
             return False
         try:
+            # Used as a cheap probe: it reads node storage without changing any state.
             engine.node_library.load_persisted()
             return True
         except Exception:
             return False
 
     def touch_bucket(self, bucket: str) -> None:
+        """Mark a bucket as used now so it is not evicted.
+
+        Args:
+            bucket (str): bucket name
+
+        Returns:
+            None: nothing.
+        """
         with self._lock:
             self._bucket_last_used[bucket] = datetime.now(timezone.utc)
 
     def evict_idle_buckets(self) -> list[str]:
+        """Drop registries of buckets unused for longer than the idle TTL.
+
+        Returns:
+            list[str]: names of the buckets that were evicted.
+        """
         ttl = self._settings.bucket_idle_ttl
         with self._lock:
             if ttl is None or self._engine is None:

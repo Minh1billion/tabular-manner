@@ -1,7 +1,11 @@
+"""Static safety check for user-written expressions."""
+
 import ast
 
 
 class Sandbox:
+    """Whitelist validator: only listed syntax, names and attributes may appear in an expression."""
+
     ALLOWED_AST_NODES = (
         ast.Expression,
         ast.BoolOp,
@@ -29,7 +33,11 @@ class Sandbox:
         ast.Constant,
         ast.Call,
     )
+
+    # Attributes allowed directly on `pl`, and methods allowed when chaining on an expression such as
+    # pl.col('a').mean().
     DEFAULT_ALLOWED_PL_ATTRS = frozenset({"col", "lit", "when"})
+
     DEFAULT_ALLOWED_CHAIN_ATTRS = frozenset(
         {
             "mean",
@@ -47,6 +55,7 @@ class Sandbox:
             "otherwise",
         }
     )
+
     DEFAULT_ALLOWED_NAMES = frozenset({"df", "pl"})
 
     def __init__(
@@ -54,10 +63,28 @@ class Sandbox:
         allowed_pl_attrs: frozenset[str] = DEFAULT_ALLOWED_PL_ATTRS,
         allowed_chain_attrs: frozenset[str] = DEFAULT_ALLOWED_CHAIN_ATTRS,
     ):
+        """Set which attributes expressions may use.
+
+        Args:
+            allowed_pl_attrs (frozenset[str]): names allowed as `pl.<name>`
+            allowed_chain_attrs (frozenset[str]): methods allowed on chained expressions
+
+        Returns:
+            None: nothing.
+        """
         self.allowed_pl_attrs = allowed_pl_attrs
         self.allowed_chain_attrs = allowed_chain_attrs
 
     def check_expression(self, expression: str, allowed_names: frozenset[str] = DEFAULT_ALLOWED_NAMES) -> None:
+        """Validate an expression before it is compiled or saved.
+
+        Args:
+            expression (str): source text
+            allowed_names (frozenset[str]): variable names it may use
+
+        Returns:
+            None: nothing; raises ValueError for bad syntax, unknown names, private attributes or disallowed calls.
+        """
         try:
             tree = ast.parse(expression, mode="eval")
         except SyntaxError as exc:
@@ -68,8 +95,11 @@ class Sandbox:
                 raise ValueError(f"Disallowed expression syntax: {type(node).__name__}")
             if isinstance(node, ast.Name) and node.id not in allowed_names:
                 raise ValueError(f"Unknown identifier '{node.id}' in expression")
+            # Private and dunder attributes such as __class__ are blocked because they can escape the sandbox.
             if isinstance(node, ast.Attribute) and node.attr.startswith("_"):
                 raise ValueError(f"Disallowed attribute access '{node.attr}' in expression")
+            # `pl.<x>` must be whitelisted, `df.<column>` is a free column lookup, and any other attribute must be an
+            # allowed chain method.
             if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id == "pl":
                 if node.attr not in self.allowed_pl_attrs:
                     raise ValueError(f"Disallowed attribute access 'pl.{node.attr}' in expression")
