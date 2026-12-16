@@ -791,6 +791,10 @@
    "keep": [
     "str",
     "first"
+   ],
+   "low_memory": [
+    "bool",
+    false
    ]
   },
   "in": [
