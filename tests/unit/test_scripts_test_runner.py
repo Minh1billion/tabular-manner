@@ -10,12 +10,12 @@ _spec.loader.exec_module(runner)
 
 
 def test_defaults_to_whole_suite():
-    assert runner.build_command([])[-1] == "tests"
+    assert runner.build_pytest_args([]) == ["tests"]
 
 
 def test_target_flags_select_directories():
-    cmd = runner.build_command(["--unit", "--integration"])
-    assert cmd[3:] == ["tests/unit", "tests/integration"]
+    cmd = runner.build_pytest_args(["--unit", "--integration"])
+    assert cmd == ["tests/unit", "tests/integration"]
 
 
 @pytest.mark.parametrize(
@@ -30,7 +30,7 @@ def test_target_flags_select_directories():
     ],
 )
 def test_safe_arguments_are_forwarded(args):
-    cmd = runner.build_command(args)
+    cmd = runner.build_pytest_args(args)
     assert cmd[-len(args):] == args
 
 
@@ -50,4 +50,4 @@ def test_safe_arguments_are_forwarded(args):
 )
 def test_unsafe_arguments_are_rejected(args):
     with pytest.raises(ValueError):
-        runner.build_command(args)
+        runner.build_pytest_args(args)

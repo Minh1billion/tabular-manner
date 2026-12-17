@@ -1,6 +1,8 @@
-import subprocess
+import os
 import sys
 from pathlib import Path
+
+import pytest
 
 
 def _find_repo_root(marker: str = "pyproject.toml") -> Path:
@@ -62,24 +64,26 @@ def _validate_passthrough(args: list[str]) -> list[str]:
     return checked
 
 
-def build_command(args: list[str]) -> list[str]:
+def build_pytest_args(args: list[str]) -> list[str]:
     targets = [_TARGET_FLAGS[flag] for flag in args if flag in _TARGET_FLAGS]
     passthrough = _validate_passthrough([arg for arg in args if arg not in _TARGET_FLAGS])
 
     if not targets:
         targets = ["tests"]
 
-    return [sys.executable, "-m", "pytest", *targets, *passthrough]
+    return [*targets, *passthrough]
 
 
 def main() -> int:
     try:
-        cmd = build_command(sys.argv[1:])
+        pytest_args = build_pytest_args(sys.argv[1:])
     except ValueError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
-    print(f"$ {' '.join(cmd)}")
-    return subprocess.call(cmd, cwd=project_root)
+    print(f"$ pytest {' '.join(pytest_args)}")
+    # Run pytest in this process instead of spawning a subprocess, so no command line is ever built from arguments.
+    os.chdir(project_root)
+    return int(pytest.main(pytest_args))
 
 
 if __name__ == "__main__":
