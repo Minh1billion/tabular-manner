@@ -9,6 +9,7 @@ from .application.io.reader_factory import ReaderFactory
 from .application.io.writer_factory import WriterFactory
 from .application.storage.object_storage import ObjectStorage
 from .bootstrap import Engine, build_engine
+from .infrastructure.spill import SpillArea, SpillConfig
 from .infrastructure.tmp_journal import TmpJournal
 from .maintenance import CombinedCleanable, StaleCleaner
 
@@ -35,6 +36,10 @@ class EngineSettings:
         cleanup_interval (timedelta | None): time between sweeps of stale temporary outputs, None turns sweeping off
         cleanup_min_age (timedelta): only leftovers older than this are removed
         journal_scope (str): sub-folder of the journal used by one process, empty for the main engine
+        memory_budget_bytes (int | None): memory a run may use before Polars spills to disk, None keeps the Polars
+            default; only applied to child processes started by run_isolated
+        disk_budget_bytes (int | None): spilled data above this fails the run, None keeps the Polars default; only
+            applied to child processes started by run_isolated
     """
 
     backend: str = "local"
@@ -54,6 +59,19 @@ class EngineSettings:
     cleanup_interval: timedelta | None = timedelta(hours=1)
     cleanup_min_age: timedelta = timedelta(hours=24)
     journal_scope: str = ""
+    memory_budget_bytes: int | None = None
+    disk_budget_bytes: int | None = None
+
+    def __post_init__(self):
+        """Check that the budgets are positive.
+
+        Returns:
+            None: nothing; raises ValueError for a budget below 1 byte.
+        """
+        for name in ("memory_budget_bytes", "disk_budget_bytes"):
+            value = getattr(self, name)
+            if value is not None and value < 1:
+                raise ValueError(f"'{name}' must be positive")
 
     @property
     def journal_root(self) -> Path:
@@ -63,6 +81,30 @@ class EngineSettings:
             Path: '<storage_root>/.journal'.
         """
         return Path(self.storage_root) / ".journal"
+
+    @property
+    def spill_root(self) -> Path:
+        """Folder where runs spill to disk.
+
+        Returns:
+            Path: '<storage_root>/.spill'.
+        """
+        return Path(self.storage_root) / ".spill"
+
+    def spill_config(self, scope: str) -> SpillConfig:
+        """Out-of-core settings for one run.
+
+        Args:
+            scope (str): run id, the name of the run's spill folder
+
+        Returns:
+            SpillConfig: spill folder of the run and the budgets of these settings.
+        """
+        return SpillConfig(
+            directory=SpillArea(self.spill_root).run_directory(scope),
+            memory_budget_bytes=self.memory_budget_bytes,
+            disk_budget_bytes=self.disk_budget_bytes,
+        )
 
 
 class EngineLifecycle:
@@ -137,7 +179,11 @@ class EngineLifecycle:
                 # The cleaner watches the whole journal root, so it also sweeps entries left by other, killed,
                 # processes.
                 self._cleaner = StaleCleaner(
-                    CombinedCleanable(object_storage.resource_repository, TmpJournal(self._settings.journal_root)),
+                    CombinedCleanable(
+                        object_storage.resource_repository,
+                        TmpJournal(self._settings.journal_root),
+                        SpillArea(self._settings.spill_root),
+                    ),
                     interval=self._settings.cleanup_interval,
                     min_age=self._settings.cleanup_min_age,
                 )

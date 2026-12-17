@@ -9,6 +9,7 @@ from dataclasses import replace
 from typing import Any
 
 from .api.events import build_event
+from .infrastructure.spill import SpillArea
 from .infrastructure.tmp_journal import TmpJournal
 from .lifecycle import EngineLifecycle, EngineSettings
 
@@ -103,7 +104,10 @@ def run_isolated(
         name=f"tm-run-{run_id}",
         daemon=True,
     )
-    proc.start()
+    # Polars reads its spill settings when it is imported, so they must be in the environment the child starts with.
+    spill = settings.spill_config(run_id)
+    with spill.applied():
+        proc.start()
     sender.close()
 
     def kill_unless_committing() -> bool:
@@ -168,3 +172,4 @@ def run_isolated(
         proc.join()
         receiver.close()
         TmpJournal(child_settings.journal_root / run_id).purge()
+        SpillArea(settings.spill_root).purge(run_id)

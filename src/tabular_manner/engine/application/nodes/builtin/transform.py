@@ -302,6 +302,24 @@ class Log(Transform):
         if self.base is not None and self.base <= 0:
             raise ValueError("'base' must be > 0")
 
+    def infer_schema(self, input_schema: Schema) -> Schema:
+        """Predict the output schema; every logged column is Float64 even when its input is not numeric.
+
+        Args:
+            input_schema (Schema): schema of the incoming data
+
+        Returns:
+            Schema: schema of the output.
+        """
+        try:
+            return super().infer_schema(input_schema)
+        except pl.exceptions.InvalidOperationError:
+            # Polars 2 refuses to resolve log() on a non-numeric column. Whether the column may be used is the job of
+            # the parameter check, so the schema stays predictable here instead of failing.
+            resolved = input_schema.to_polars().collect_schema()
+            columns = {name: pl.Float64 if name in self.columns else dtype for name, dtype in resolved.items()}
+            return Schema.from_polars(pl.Schema(columns))
+
     def _apply(self, lf: pl.LazyFrame) -> pl.LazyFrame:
         """Apply the node to the data.
 
@@ -431,11 +449,16 @@ class DropNulls(Transform):
 
 @NodeRegistry.register("drop_duplicates")
 class DropDuplicates(Transform):
-    """Remove duplicate rows, optionally judged on a subset of columns."""
+    """Remove duplicate rows, optionally judged on a subset of columns.
+
+    With 'low_memory' the rows are sorted by the judged columns instead of being hashed, which lets Polars spill to disk
+    when it runs out of memory. The result is the same, but the step is several times slower and needs more memory when
+    no memory budget is set, so it is only worth turning on for data that does not fit in memory.
+    """
 
     label = "Drop Duplicate Rows"
     category = "transform"
-    optional = {"subset": ((list, str), None), "keep": (str, "first")}
+    optional = {"subset": ((list, str), None), "keep": (str, "first"), "low_memory": (bool, False)}
     empty_as_none = ("subset",)
     param_meta = {"subset": pm.columns(), "keep": pm.enum(KEEP_MODES)}
 
@@ -458,8 +481,40 @@ class DropDuplicates(Transform):
         Returns:
             pl.LazyFrame: data without duplicate rows.
         """
+        if self.low_memory:
+            sorted_unique = self._sorted_unique(lf)
+            if sorted_unique is not None:
+                return sorted_unique
         # Keeps the original row order so results are deterministic.
         return lf.unique(subset=self.subset, keep=self.keep, maintain_order=True)
+
+    def _sorted_unique(self, lf: pl.LazyFrame) -> pl.LazyFrame | None:
+        """Remove duplicates by sorting, so the work can spill to disk, and restore the original row order.
+
+        Args:
+            lf (pl.LazyFrame): input data
+
+        Returns:
+            pl.LazyFrame | None: data without duplicate rows, None when a judged column cannot be sorted (nested or
+                object types) and the normal way must be used.
+        """
+        schema = lf.collect_schema()
+        subset = [self.subset] if isinstance(self.subset, str) else self.subset
+        columns = list(subset) if subset else schema.names()
+        if any(schema[c].is_nested() or schema[c] == pl.Object for c in columns):
+            return None
+        row = "__tm_row"
+        while row in schema:
+            row = f"_{row}"
+        position = pl.int_range(pl.len())
+        # In the sorted data duplicates are neighbours and, inside a group, rows are in original order. A row starts a
+        # group when it differs from the one before it, and ends one when it differs from the one after it.
+        starts = (position == 0) | pl.any_horizontal(pl.col(c).ne_missing(pl.col(c).shift(1)) for c in columns)
+        ends = (position == pl.len() - 1) | pl.any_horizontal(
+            pl.col(c).ne_missing(pl.col(c).shift(-1)) for c in columns
+        )
+        keep = {"first": starts, "any": starts, "last": ends, "none": starts & ends}[self.keep]
+        return lf.with_row_index(row).sort([*columns, row]).filter(keep).sort(row).drop(row)
 
 
 @NodeRegistry.register("rename")
