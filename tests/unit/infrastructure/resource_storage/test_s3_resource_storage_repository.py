@@ -266,7 +266,11 @@ class TestCommitScope:
         scope = CommitScope()
 
         with activate(scope):
-            list(repository.save_streaming(key="raw.parquet", lf=pl.LazyFrame({"a": range(5_000)}), total=5_000, chunk_size=500))
+            list(
+                repository.save_streaming(
+                    key="raw.parquet", lf=pl.LazyFrame({"a": range(5_000)}), total=5_000, chunk_size=500
+                )
+            )
 
         assert "complete_multipart_upload" not in fake_client.calls
         assert "data/raw.parquet" not in fake_client.objects
@@ -281,7 +285,11 @@ class TestCommitScope:
         scope = CommitScope()
 
         with activate(scope):
-            list(repository.save_streaming(key="raw.parquet", lf=pl.LazyFrame({"a": range(5_000)}), total=5_000, chunk_size=500))
+            list(
+                repository.save_streaming(
+                    key="raw.parquet", lf=pl.LazyFrame({"a": range(5_000)}), total=5_000, chunk_size=500
+                )
+            )
         scope.abort()
 
         assert "abort_multipart_upload" in fake_client.calls
