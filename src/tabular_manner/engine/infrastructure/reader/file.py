@@ -1,3 +1,5 @@
+"""Reader for CSV, Parquet, Arrow and NDJSON data stored in a local file."""
+
 import polars as pl
 
 from ...application.io.defaults import FILE_FORMATS
@@ -5,6 +7,8 @@ from ...application.ports.reader_adapter import ReaderAdapter
 
 
 class FileReaderAdapter(ReaderAdapter):
+    """Lazily reads a local file in one of the supported formats."""
+
     _SUPPORTED_FORMATS = FILE_FORMATS
 
     def __init__(
@@ -17,6 +21,20 @@ class FileReaderAdapter(ReaderAdapter):
         columns: list[str] | None = None,
         n_rows: int | None = None,
     ):
+        """Keep the read settings.
+
+        Args:
+            path (str): file path
+            format (str): 'csv', 'parquet', 'arrow' or 'json' (newline-delimited)
+            separator (str): CSV delimiter
+            has_header (bool): CSV has a header row
+            encoding (str): CSV text encoding
+            columns (list[str] | None): columns to keep
+            n_rows (int | None): row limit
+
+        Returns:
+            None: nothing; raises ValueError for an unsupported format.
+        """
         if format not in self._SUPPORTED_FORMATS:
             raise ValueError(f"Unsupported file format '{format}'. Expected one of {self._SUPPORTED_FORMATS}.")
 
@@ -29,6 +47,11 @@ class FileReaderAdapter(ReaderAdapter):
         self.n_rows = n_rows
 
     def execute(self) -> pl.LazyFrame:
+        """Open the data with the scanner of its format.
+
+        Returns:
+            pl.LazyFrame: lazy data, limited to `columns` and `n_rows` when set.
+        """
         if self.format == "csv":
             lf = pl.scan_csv(
                 self.path,

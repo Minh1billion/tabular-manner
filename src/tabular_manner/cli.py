@@ -1,3 +1,5 @@
+"""Development helper `tm` that runs the scripts of a cloned tabular-manner checkout."""
+
 import runpy
 import shutil
 import sys
@@ -5,12 +7,13 @@ from pathlib import Path
 
 
 def _find_repo_root(marker: str = "pyproject.toml") -> Path:
-    """Walk up from the current working directory to find the repo root.
+    """Locate the checkout that contains both the marker file and a `scripts/` folder.
 
-    `tm` is a development helper that runs the scripts under `scripts/` of a
-    cloned `tabular-manner` checkout. Those scripts are NOT shipped in the
-    published package, so the root is resolved from the cwd (where `tm` is
-    invoked) and must contain both `pyproject.toml` and a `scripts/` directory.
+    Args:
+        marker (str): file name that marks the repo root
+
+    Returns:
+        Path: repo root found by walking up from the current working directory.
     """
     for p in [Path.cwd(), *Path.cwd().resolve().parents]:
         if (p / marker).exists() and (p / "scripts").is_dir():
@@ -23,16 +26,40 @@ def _find_repo_root(marker: str = "pyproject.toml") -> Path:
 
 
 def _clean_pycache(root: Path) -> None:
+    """Delete every `__pycache__` folder under the repo.
+
+    Args:
+        root (Path): repo root to clean
+
+    Returns:
+        None: nothing; caches are removed as a side effect.
+    """
     for cache_dir in root.rglob("__pycache__"):
         shutil.rmtree(cache_dir, ignore_errors=True)
 
 
 def _available_scripts(scripts_dir: Path) -> list[str]:
+    """List the scripts that `tm` can run.
+
+    Args:
+        scripts_dir (Path): folder holding the script files
+
+    Returns:
+        list[str]: sorted script names without the `.py` suffix.
+    """
     return sorted(path.stem for path in scripts_dir.glob("*.py"))
 
 
 def run_script(name: str, args: list[str]) -> None:
-    """Run `scripts/<name>.py` with `args` as sys.argv, accepting the name with or without a `.py` suffix."""
+    """Run one script from `scripts/` as if it was started from the command line.
+
+    Args:
+        name (str): script name, with or without `.py`
+        args (list[str]): extra arguments passed to the script
+
+    Returns:
+        None: nothing; exits with status 1 if the script does not exist.
+    """
     project_root = _find_repo_root()
     scripts_dir = project_root / "scripts"
     stem = name[:-3] if name.endswith(".py") else name
@@ -45,15 +72,21 @@ def run_script(name: str, args: list[str]) -> None:
             print(f"Available scripts: {', '.join(available)}", file=sys.stderr)
         sys.exit(1)
 
+    # Scripts read sys.argv, so it is replaced to mimic running them directly.
     sys.argv = [str(script_path), *args]
     try:
         runpy.run_path(str(script_path), run_name="__main__")
     finally:
+        # Runs in `finally` so caches are removed even when the script fails.
         _clean_pycache(project_root)
 
 
 def main() -> None:
-    """Entry point for the `tm` console script: `tm <script>[.py] [args...]`."""
+    """Entry point of the `tm` command.
+
+    Returns:
+        None: nothing; exits with status 1 on a usage or lookup error.
+    """
     argv = sys.argv[1:]
     try:
         scripts_dir = _find_repo_root() / "scripts"

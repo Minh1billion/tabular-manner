@@ -40,7 +40,7 @@ An embeddable Python engine that runs tabular data pipelines described as JSON g
 
 ## Installation
 
-Requires Python 3.10 or newer.
+Requires Python 3.11 or newer.
 
 ```bash
 pip install tabular-manner
@@ -123,6 +123,19 @@ if __name__ == "__main__":
     for event in run_isolated(EngineSettings(), spec, cancel_check=lambda: False, cancel_grace=1.0):
         print(event["event"])
 ```
+
+### Running out of memory
+
+Polars can spill sorts, group-bys, joins and window functions to disk instead of failing when a run needs more memory than it may use. `run_isolated` turns this on when `EngineSettings` has a budget:
+
+```python
+EngineSettings(
+    memory_budget_bytes=512 * 1024**2,  # Polars starts spilling at this much memory
+    disk_budget_bytes=4 * 1024**3,  # the run fails once it has spilled more than this
+)
+```
+
+Spill files go to `<storage_root>/.spill/<run id>/` and are removed when the run ends; folders left by a killed process are removed by the stale cleaner. The budget is not a hard limit: Polars can use somewhat more than the memory budget, so set it clearly below the limit you enforce on the process. Some steps do not spill (for example `drop_duplicates`, which keeps the row order). Polars reads these settings when it is imported, so they only apply to the child process of `run_isolated`, not to `execute` in your own process.
 
 Rows already written to a database cannot be rolled back by cancelling. A killed run can leave temporary files or incomplete S3 uploads; `EngineLifecycle` removes those older than `cleanup_min_age`. Uploads to S3 buckets other than the engine's own are not swept, so set an `AbortIncompleteMultipartUpload` lifecycle rule on them.
 

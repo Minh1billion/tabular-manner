@@ -1,3 +1,5 @@
+"""Chooses and builds the storage backend (local folder or S3)."""
+
 from collections.abc import Callable
 
 from ...infrastructure.tmp_journal import TmpJournal
@@ -8,20 +10,12 @@ BackendFactory = Callable[["ObjectStorage"], tuple[ResourceStorageRepository, No
 
 
 class ObjectStorage:
+    """Holds the resource and node-library repositories of one backend."""
+
     RESOURCE_NAMESPACE = ".resource"
     NODE_LIB_NAMESPACE = ".node_lib"
 
     _backends: dict[str, BackendFactory] = {}
-
-    @classmethod
-    def register_backend(cls, key: str):
-        def wrapper(factory: BackendFactory) -> BackendFactory:
-            if key in cls._backends:
-                raise ValueError(f"Object storage backend '{key}' is already registered")
-            cls._backends[key] = factory
-            return factory
-
-        return wrapper
 
     def __init__(
         self,
@@ -37,6 +31,24 @@ class ObjectStorage:
         s3_path_style: bool = True,
         journal: TmpJournal | None = None,
     ):
+        """Build the repositories of the chosen backend.
+
+        Args:
+            backend (str): registered backend key, 'local' or 's3'
+            root (str): folder for local storage
+            s3_bucket_name (str | None): S3 bucket, required for 's3'
+            s3_root_prefix (str): key prefix inside the bucket
+            s3_region (str): S3 region
+            s3_endpoint_url (str | None): custom S3 endpoint
+            s3_access_key_id (str | None): S3 access key
+            s3_secret_access_key (str | None): S3 secret key
+            s3_allow_http (bool): allow plain-HTTP endpoints
+            s3_path_style (bool): use path-style S3 URLs
+            journal (TmpJournal | None): records temporary files so a crash can be cleaned up
+
+        Returns:
+            None: nothing; raises ValueError for an unknown backend.
+        """
         if backend not in self._backends:
             raise ValueError(
                 f"Unsupported object storage backend '{backend}'. Expected one of {sorted(self._backends)}."
@@ -56,19 +68,70 @@ class ObjectStorage:
 
         self._resource_repository, self._node_library_repository = self._backends[backend](self)
 
+    @classmethod
+    def register_backend(cls, key: str):
+        """Class decorator that registers a backend factory.
+
+        Args:
+            key (str): backend name
+
+        Returns:
+            Callable[[BackendFactory], BackendFactory]: decorator that returns the factory unchanged; raises
+                ValueError for a duplicate key.
+        """
+
+        def wrapper(factory: BackendFactory) -> BackendFactory:
+            """Register the decorated factory.
+
+            Args:
+                factory (BackendFactory): function that builds the repositories
+
+            Returns:
+                BackendFactory: the same function.
+            """
+            if key in cls._backends:
+                raise ValueError(f"Object storage backend '{key}' is already registered")
+            # Backends register themselves at import time, so new storage types can be added without editing this
+            # class.
+            cls._backends[key] = factory
+            return factory
+
+        return wrapper
+
     @property
     def backend(self) -> str:
+        """Name of the backend in use.
+
+        Returns:
+            str: backend key.
+        """
         return self._backend
 
     @property
     def resource_repository(self) -> ResourceStorageRepository:
+        """Repository for stored datasets.
+
+        Returns:
+            ResourceStorageRepository: backend-specific repository.
+        """
         return self._resource_repository
 
     @property
     def node_library_repository(self) -> NodeLibraryRepository:
+        """Repository for custom node definitions.
+
+        Returns:
+            NodeLibraryRepository: backend-specific repository.
+        """
         return self._node_library_repository
 
     def close(self) -> None:
+        """Close repositories that hold connections.
+
+        Returns:
+            None: nothing.
+        """
+        # Only some repositories (those holding an S3 client) have close().
         if hasattr(self._resource_repository, "close"):
             self._resource_repository.close()
         if hasattr(self._node_library_repository, "close"):
@@ -77,6 +140,15 @@ class ObjectStorage:
 
 @ObjectStorage.register_backend("local")
 def _build_local_backend(storage: ObjectStorage) -> tuple[ResourceStorageRepository, NodeLibraryRepository]:
+    """Create the repositories that store data in a local folder.
+
+    Args:
+        storage (ObjectStorage): provides root and namespaces
+
+    Returns:
+        tuple[ResourceStorageRepository, NodeLibraryRepository]: resource and node-library repositories.
+    """
+    # Imported inside the function so the application layer does not import infrastructure when the module loads.
     from ...infrastructure.node_library.local_node_library_repository import LocalNodeLibraryRepository
     from ...infrastructure.resource_storage.local_resource_storage_repository import LocalResourceStorageRepository
 
@@ -89,6 +161,15 @@ def _build_local_backend(storage: ObjectStorage) -> tuple[ResourceStorageReposit
 
 @ObjectStorage.register_backend("s3")
 def _build_s3_backend(storage: ObjectStorage) -> tuple[ResourceStorageRepository, NodeLibraryRepository]:
+    """Create the repositories that store data in an S3 bucket.
+
+    Args:
+        storage (ObjectStorage): provides bucket, credentials and namespaces
+
+    Returns:
+        tuple[ResourceStorageRepository, NodeLibraryRepository]: resource and node-library repositories; raises
+            ValueError without a bucket name.
+    """
     if not storage.s3_bucket_name:
         raise ValueError("'s3_bucket_name' is required for the 's3' object storage backend")
 
