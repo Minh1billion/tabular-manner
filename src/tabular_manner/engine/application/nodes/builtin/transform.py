@@ -5,7 +5,7 @@ import polars as pl
 from ....domain.models import param_meta as pm
 from ....domain.models.operator import Operator, SchemaStrategy
 from ....domain.models.plan import Plan
-from ....domain.models.schema import Schema
+from ....domain.models.schema import Schema, dtype_group
 from ...runtime.expression_compiler import ExpressionCompiler
 from ...runtime.sandbox import Sandbox
 from ..registry import NodeRegistry
@@ -71,8 +71,30 @@ class Transform(Operator):
         """
         if self.schema_strategy is SchemaStrategy.DECLARED:
             return self.declared_schema(input_schema)
+        self._check_column_dtypes(input_schema)
         applied = self._apply(input_schema.to_polars())
         return Schema.from_polars(applied.collect_schema())
+
+    def _check_column_dtypes(self, input_schema: Schema) -> None:
+        """Reject columns whose dtype group does not match what `param_meta` asks for (e.g. 'numeric').
+
+        Args:
+            input_schema (Schema): schema of the incoming data
+
+        Returns:
+            None: nothing; raises ValueError naming the first column of the wrong type.
+        """
+        for param, meta in self.param_meta.items():
+            wanted = meta.get("dtype")
+            if not wanted or meta.get("kind") not in ("column", "columns"):
+                continue
+            value = self.params.get(param)
+            names = [value] if isinstance(value, str) else (value or [])
+            for name in names:
+                dtype = input_schema.get(name)
+                # A missing column is reported by Polars with its own message, so only known columns are checked.
+                if dtype is not None and dtype_group(dtype) != wanted:
+                    raise ValueError(f"Column '{name}' is {dtype} but '{param}' requires {wanted} columns")
 
     def _apply(self, lf: pl.LazyFrame) -> pl.LazyFrame:
         """Hook that transforms the data.
@@ -301,24 +323,6 @@ class Log(Transform):
         super().validate()
         if self.base is not None and self.base <= 0:
             raise ValueError("'base' must be > 0")
-
-    def infer_schema(self, input_schema: Schema) -> Schema:
-        """Predict the output schema; every logged column is Float64 even when its input is not numeric.
-
-        Args:
-            input_schema (Schema): schema of the incoming data
-
-        Returns:
-            Schema: schema of the output.
-        """
-        try:
-            return super().infer_schema(input_schema)
-        except pl.exceptions.InvalidOperationError:
-            # Polars 2 refuses to resolve log() on a non-numeric column. Whether the column may be used is the job of
-            # the parameter check, so the schema stays predictable here instead of failing.
-            resolved = input_schema.to_polars().collect_schema()
-            columns = {name: pl.Float64 if name in self.columns else dtype for name, dtype in resolved.items()}
-            return Schema.from_polars(pl.Schema(columns))
 
     def _apply(self, lf: pl.LazyFrame) -> pl.LazyFrame:
         """Apply the node to the data.
