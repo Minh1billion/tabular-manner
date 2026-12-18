@@ -233,12 +233,15 @@ class S3ResourceStorageRepository(ResourceStorageRepository):
             """
             self._client.delete_object(Bucket=self._bucket_name, Key=staging_key)
 
+        succeeded = False
         try:
             yield f"s3://{self._bucket_name}/{staging_key}"
-        except BaseException:
-            abort()
-            raise
-        scope.defer(finalize, abort)
+            succeeded = True
+        finally:
+            if succeeded:
+                scope.defer(finalize, abort)
+            else:
+                abort()
 
     def save_streaming(
         self,
