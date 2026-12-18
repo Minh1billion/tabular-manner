@@ -293,7 +293,7 @@ function open(n) {
   const spec = JSON.stringify({ type: n.type, params: n.params }, null, 2);
   m.innerHTML = `<div class="mh"><div class="node-title"><h3>${esc(n.label)}</h3><code>${esc(n.type)}</code></div><span class="badge node-category" data-c="${esc(n.category)}">${esc(n.category)}</span><button class="x" aria-label="Close">×</button></div>
   <div class="mb"><p class="node-summary">${esc(n.desc)}</p>
-  <div class="node-params"><h4>Parameters</h4>${params.length ? `<table>${params.map(([k, t, b]) => `<tr><td>${esc(k)}</td><td><code>${esc(t)}</code></td><td>${b}</td></tr>`).join("")}</table>` : '<p class="node-empty">No parameters.</p>'}</div>
+  <div class="node-params"><h4>Parameters</h4>${params.length ? `<table><tr><th>Name</th><th>Type</th><th>Description</th></tr>${params.map(([k, t, b]) => `<tr><td>${esc(k)}</td><td><code>${esc(t)}</code></td><td>${b}</td></tr>`).join("")}</table>` : '<p class="node-empty">No parameters.</p>'}</div>
   <div class="node-usage"><h4>Usage</h4><pre>${hl(spec, "json", ex ? [...ex.in.flatMap((t) => t.cols), ...ex.out.cols] : [])}</pre></div>
   ${ex ? `<div class="node-example"><h4>Example</h4><div class="data"><div class="ins">${ex.in.map((t, i) => tbl(t, diff.ins[i], multi ? names[i] : "input")).join("")}</div>${arrow}${tbl(ex.out, diff.out, "output")}</div><div class="legend">${diff.legend.map(([c, t]) => `<span><i class="${c}"></i>${t}</span>`).join("")}</div></div>` : `<div class="node-data"><h4>Data</h4><p>${n.type.startsWith("fetch") ? "Starts a pipeline: no input, one output." : "Ends a pipeline: one input, writes data out."}</p></div>`}</div>`;
   m.querySelector(".x").onclick = () => m.close();
@@ -353,7 +353,8 @@ fetch("assets/nodes.json")
     });
     $("#q").oninput = draw;
     draw();
-  });
+  })
+  .catch((err) => console.error("Failed to load nodes.json", err));
 
 /* ---------- syntax highlighting ---------- */
 const RX = {
@@ -388,7 +389,7 @@ const RX = {
     (m) => (m[1] ? ["tf", m[1]] : ["tb", m[2]]),
   ],
 };
-const EXPR = /(?<=col\(')(\w+)(?=')|(?<=df\.)(\w+)|\b(and|or|not)\b|\b(\d+(?:\.\d+)?)\b|([A-Za-z_]\w*)(?=\()|\b(pl|df)\b|([-+*/%<>=!]+)/g;
+const EXPR = /(?<=col\(')(\w+)(?=')|(?<=df\.)(\w+)|\b(and|or|not)\b|\b(\d+(?:\.\d+)?)\b|\b([A-Za-z_]\w*)(?=\()|\b(pl|df)\b|([-+*/%<>=!]+)/g;
 const EXPR_CLASSES = ["tcol", "tcol", "tb", "tn", "tf", "tnode", "top"];
 function hlExpr(code) {
   let out = "",

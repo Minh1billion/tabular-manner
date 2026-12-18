@@ -557,9 +557,10 @@
     String(details || "")
       .split("\n")
       .map((line) => {
-        const match = line.match(/^([^:=]+?)\s*[:=]\s*(.*)$/);
-        if (!match) return `<span class="execute-tooltip-line">${escapeHtml(line)}</span>`;
-        const [, label, value] = match;
+        const sep = line.search(/[:=]/);
+        if (sep < 1) return `<span class="execute-tooltip-line">${escapeHtml(line)}</span>`;
+        const label = line.slice(0, sep).trimEnd();
+        const value = line.slice(sep + 1).trimStart();
         const category = tooltipCategory(label);
         return `<span class="execute-tooltip-row" data-kind="${category}">
           <span class="execute-tooltip-key">${escapeHtml(label)}</span>
