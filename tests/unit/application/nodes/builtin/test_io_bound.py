@@ -41,6 +41,7 @@ def resource_storage(tmp_path):
 
 
 class TestFetchCsv:
+    @pytest.mark.test_id("UT-074")
     def test_reads_csv_file(self, tmp_path, reader_factory):
         path = tmp_path / "data.csv"
         path.write_text("a,b\n1,2\n3,4\n")
@@ -56,6 +57,7 @@ class TestFetchCsv:
 
 
 class TestFetchParquet:
+    @pytest.mark.test_id("UT-075")
     def test_reads_parquet_file(self, tmp_path, reader_factory):
         path = tmp_path / "data.parquet"
         pl.DataFrame({"a": [1, 2]}).write_parquet(path)
@@ -70,6 +72,7 @@ class TestFetchParquet:
 
 
 class TestFetchArrow:
+    @pytest.mark.test_id("UT-076")
     def test_reads_arrow_file(self, tmp_path, reader_factory):
         path = tmp_path / "data.arrow"
         pl.DataFrame({"a": [1, 2]}).write_ipc(path)
@@ -84,6 +87,7 @@ class TestFetchArrow:
 
 
 class TestPushCsv:
+    @pytest.mark.test_id("UT-077")
     def test_writes_csv_file(self, tmp_path, writer_factory):
         target = tmp_path / "out.csv"
         node = PushCsv(name="push", path=str(target))
@@ -99,6 +103,7 @@ class TestPushCsv:
 
 
 class TestPushParquet:
+    @pytest.mark.test_id("UT-078")
     def test_writes_parquet_file(self, tmp_path, writer_factory):
         target = tmp_path / "out.parquet"
         node = PushParquet(name="push", path=str(target))
@@ -111,6 +116,7 @@ class TestPushParquet:
 
 
 class TestPushArrow:
+    @pytest.mark.test_id("UT-079")
     def test_writes_arrow_file(self, tmp_path, writer_factory):
         target = tmp_path / "out.arrow"
         node = PushArrow(name="push", path=str(target))
@@ -123,6 +129,7 @@ class TestPushArrow:
 
 
 class TestFetchInternal:
+    @pytest.mark.test_id("UT-080")
     def test_reads_saved_resource(self, resource_storage):
         resource_storage.save("raw", pl.DataFrame({"a": [1, 2]}).lazy())
 
@@ -136,6 +143,7 @@ class TestFetchInternal:
 
 
 class TestPushInternal:
+    @pytest.mark.test_id("UT-081")
     def test_saves_resource(self, resource_storage):
         node = PushInternal(name="push", key="processed")
         node.bind({"resource_storage": resource_storage})

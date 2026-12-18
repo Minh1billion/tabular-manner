@@ -21,6 +21,7 @@ def _leaves_by_node(result: dict) -> dict:
 
 
 class TestBasicCleanPipeline:
+    @pytest.mark.test_id("IT-074")
     def test_produces_single_branch_with_all_columns(self, engine, load_spec):
         result = _run(engine, load_spec, "basic_clean_pipeline.json")
         leaves = _leaves_by_node(result)
@@ -35,6 +36,7 @@ class TestBasicCleanPipeline:
 
 
 class TestFanoutCleanPipeline:
+    @pytest.mark.test_id("IT-075")
     def test_produces_two_independent_branches(self, engine, load_spec):
         result = _run(engine, load_spec, "fanout_clean_pipeline.json")
         leaves = _leaves_by_node(result)
@@ -43,6 +45,7 @@ class TestFanoutCleanPipeline:
         assert leaves["4"]["columns"] == ["customer", "amount", "quantity"]
         assert leaves["6"]["columns"] == ["customer"]
 
+    @pytest.mark.test_id("IT-076")
     def test_both_branches_share_the_same_upstream_history(self, engine, load_spec):
         result = _run(engine, load_spec, "fanout_clean_pipeline.json")
         leaves = _leaves_by_node(result)
@@ -53,6 +56,7 @@ class TestFanoutCleanPipeline:
 
 
 class TestJoinPipeline:
+    @pytest.mark.test_id("IT-077")
     def test_joins_customers_with_amounts_on_customer_column(self, engine, load_spec):
         result = _run(engine, load_spec, "join_pipeline.json")
         leaves = _leaves_by_node(result)
@@ -67,6 +71,7 @@ class TestJoinPipeline:
 
 
 class TestUnionPipeline:
+    @pytest.mark.test_id("IT-078")
     def test_unions_two_branches_from_the_same_source(self, engine, load_spec):
         result = _run(engine, load_spec, "union_pipeline.json")
         leaves = _leaves_by_node(result)
@@ -85,6 +90,7 @@ class TestUnionPipeline:
 
 
 class TestAllMocksRunCleanly:
+    @pytest.mark.test_id("IT-079")
     @pytest.mark.parametrize("mock_path", sorted(samples_dir().glob("*.json")), ids=lambda p: p.name)
     def test_pipeline_completes_without_failing(self, engine, load_spec, mock_path):
         result = _run(engine, load_spec, mock_path.name)

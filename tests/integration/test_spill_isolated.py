@@ -1,4 +1,5 @@
 import polars as pl
+import pytest
 
 from tabular_manner.engine.isolation import run_isolated
 from tabular_manner.engine.lifecycle import EngineSettings
@@ -25,6 +26,7 @@ def _settings(tmp_path, **kwargs):
 
 
 class TestSpillInIsolatedRun:
+    @pytest.mark.test_id("IT-080")
     def test_sort_over_the_memory_budget_completes_and_leaves_no_spill_files(self, tmp_path):
         settings = _settings(tmp_path, memory_budget_bytes=32 * MB, disk_budget_bytes=2048 * MB)
 
@@ -35,6 +37,7 @@ class TestSpillInIsolatedRun:
         assert not list((tmp_path / "tm" / ".spill").rglob("*.*"))
         assert not (tmp_path / "tm" / ".spill" / events[0].get("run_id", "-")).exists()
 
+    @pytest.mark.test_id("IT-081")
     def test_a_small_disk_budget_fails_the_run(self, tmp_path):
         # Proves the budgets reach the child: with 1 MB of disk the sort cannot spill what does not fit in 8 MB.
         settings = _settings(tmp_path, memory_budget_bytes=8 * MB, disk_budget_bytes=1 * MB)
@@ -48,6 +51,7 @@ class TestSpillInIsolatedRun:
 
 
 class TestLowMemoryDedup:
+    @pytest.mark.test_id("IT-082")
     def test_dedup_over_the_memory_budget_spills_and_matches_the_plain_result(self, tmp_path):
         rows = 3_000_000
         source = tmp_path / "in.parquet"

@@ -242,6 +242,10 @@ uv run ruff check .
 uv run ruff format --check .
 ```
 
+### Test IDs
+
+Every test has a short, stable ID: `UT-nnn` for unit tests and `IT-nnn` for integration tests, set with a marker above the test function, for example `@pytest.mark.test_id("IT-015")`. One ID belongs to one test function (the cases of a parametrized function share it). IDs are never reused or renumbered; a new test takes the next free number of its prefix. The Tabular Hub repository uses the same scheme (`WB-`, `TC_`, `E2E-`, `PF-`, `UI-`), and its `tests/list_ids.py` lists the IDs of both repositories.
+
 ## License
 
 [MIT](https://github.com/Minh1billion/tabular-manner/blob/main/LICENSE)

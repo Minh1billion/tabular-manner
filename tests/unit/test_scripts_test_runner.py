@@ -9,15 +9,18 @@ runner = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(runner)
 
 
+@pytest.mark.test_id("UT-469")
 def test_defaults_to_whole_suite():
     assert runner.build_pytest_args([]) == ["tests"]
 
 
+@pytest.mark.test_id("UT-470")
 def test_target_flags_select_directories():
     cmd = runner.build_pytest_args(["--unit", "--integration"])
     assert cmd == ["tests/unit", "tests/integration"]
 
 
+@pytest.mark.test_id("UT-471")
 @pytest.mark.parametrize(
     "args",
     [
@@ -34,6 +37,7 @@ def test_safe_arguments_are_forwarded(args):
     assert cmd[-len(args):] == args
 
 
+@pytest.mark.test_id("UT-472")
 @pytest.mark.parametrize(
     "args",
     [

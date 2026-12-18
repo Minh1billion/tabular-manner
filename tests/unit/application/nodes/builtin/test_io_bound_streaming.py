@@ -34,6 +34,7 @@ def resource_storage(tmp_path):
 
 
 class TestPushParquetThreshold:
+    @pytest.mark.test_id("UT-094")
     def test_small_dataset_uses_fast_path_with_no_progress_events(self, tmp_path, writer_factory):
         node = PushParquet(name="push", path=str(tmp_path / "out.parquet"), progress="exact")
         node.bind({"writer_factory": writer_factory})
@@ -44,6 +45,7 @@ class TestPushParquetThreshold:
         assert kinds == ["result"]
         assert pq.read_table(tmp_path / "out.parquet").num_rows == 10
 
+    @pytest.mark.test_id("UT-095")
     def test_large_dataset_emits_progress_and_writes_all_rows(self, tmp_path, writer_factory):
         node = PushParquet(
             name="push",
@@ -63,6 +65,7 @@ class TestPushParquetThreshold:
         assert events[-1]["kind"] == "result"
         assert pq.read_table(tmp_path / "out.parquet").num_rows == 5_000
 
+    @pytest.mark.test_id("UT-096")
     def test_empty_lazyframe_still_produces_valid_file(self, tmp_path, writer_factory):
         node = PushParquet(name="push", path=str(tmp_path / "out.parquet"), chunk_rows=1_000, progress_threshold_rows=0)
         node.bind({"writer_factory": writer_factory})
@@ -73,6 +76,7 @@ class TestPushParquetThreshold:
 
 
 class TestPushParquetAtomicWrite:
+    @pytest.mark.test_id("UT-097")
     def test_cancel_mid_stream_leaves_no_partial_file_at_destination(self, tmp_path, writer_factory):
         target = tmp_path / "out.parquet"
         node = PushParquet(name="push", path=str(target), chunk_rows=1_000, progress_threshold_rows=100)
@@ -86,6 +90,7 @@ class TestPushParquetAtomicWrite:
         assert not target.exists()
         assert not list(tmp_path.glob("*.tmp-*"))
 
+    @pytest.mark.test_id("UT-098")
     def test_cancel_mid_stream_does_not_touch_pre_existing_file(self, tmp_path, writer_factory):
         target = tmp_path / "out.parquet"
         # Seed a valid prior export at the same path.
@@ -102,6 +107,7 @@ class TestPushParquetAtomicWrite:
         assert target.read_bytes() == original_bytes
         assert not list(tmp_path.glob("*.tmp-*"))
 
+    @pytest.mark.test_id("UT-099")
     def test_error_mid_stream_leaves_no_partial_file(self, tmp_path, writer_factory, monkeypatch):
         target = tmp_path / "out.parquet"
         node = PushParquet(name="push", path=str(target), chunk_rows=1_000, progress_threshold_rows=100)
@@ -125,6 +131,7 @@ class TestPushParquetAtomicWrite:
 
 
 class TestPushCsvChunkBoundaries:
+    @pytest.mark.test_id("UT-100")
     def test_header_written_once_across_multiple_batches(self, tmp_path, writer_factory):
         target = tmp_path / "out.csv"
         node = PushCsv(name="push", path=str(target), chunk_rows=1_000, progress_threshold_rows=100)
@@ -165,6 +172,7 @@ class _NonStreamingRepository(ResourceStorageRepository):
 
 
 class TestPushInternalNonStreamingBackend:
+    @pytest.mark.test_id("UT-101")
     def test_emits_start_and_end_progress_without_incremental_writes(self, tmp_path):
         repository = _NonStreamingRepository(root=tmp_path / ".resource_storage")
         storage = ResourceStorage(repository=repository)
@@ -181,6 +189,7 @@ class TestPushInternalNonStreamingBackend:
         loaded = storage.load("my-resource")
         assert loaded.collect().height == 10
 
+    @pytest.mark.test_id("UT-102")
     def test_cancel_before_blocking_save_starts_is_still_possible(self, tmp_path):
         # Even though we can't cancel *during* the blocking save, the caller
         # can still bail out after seeing the first ("started") progress tick
@@ -206,16 +215,20 @@ class TestProgressMode:
         node.bind({"writer_factory": writer_factory})
         return node
 
+    @pytest.mark.test_id("UT-103")
     def test_default_is_auto(self, tmp_path):
         assert PushParquet(name="push", path=str(tmp_path / "x.parquet")).progress == "auto"
 
+    @pytest.mark.test_id("UT-104")
     def test_invalid_mode_is_rejected(self, tmp_path):
         with pytest.raises(ValueError, match="progress"):
             PushParquet(name="push", path=str(tmp_path / "x.parquet"), progress="fast")
 
+    @pytest.mark.test_id("UT-105")
     def test_non_streaming_sink_has_no_progress_param(self):
         assert "progress" not in PushPostgres.optional
 
+    @pytest.mark.test_id("UT-106")
     def test_auto_without_source_metadata_reports_unknown_total(self, tmp_path, writer_factory):
         node = self._node(PushParquet, tmp_path, writer_factory)
 
@@ -225,6 +238,7 @@ class TestProgressMode:
         assert progress and all(e["total"] is None for e in progress)
         assert pq.read_table(tmp_path / "out.parquet").num_rows == 5_000
 
+    @pytest.mark.test_id("UT-107")
     def test_auto_uses_source_row_counter_when_present(self, tmp_path, writer_factory):
         node = self._node(PushParquet, tmp_path, writer_factory)
         plan = Plan(handle=pl.LazyFrame({"a": range(5_000)}), meta={SOURCE_ROWS_KEY: lambda: 5_000})
@@ -234,6 +248,7 @@ class TestProgressMode:
         progress = [e for e in events if e["kind"] == "progress"]
         assert progress[-1]["total"] == 5_000
 
+    @pytest.mark.test_id("UT-108")
     def test_auto_survives_failing_source_counter(self, tmp_path, writer_factory):
         def boom():
             raise RuntimeError("no metadata")
@@ -246,6 +261,7 @@ class TestProgressMode:
         assert pq.read_table(tmp_path / "out.parquet").num_rows == 5_000
         assert [e for e in events if e["kind"] == "progress"][-1]["total"] is None
 
+    @pytest.mark.test_id("UT-109")
     def test_auto_never_runs_a_full_count(self, tmp_path, writer_factory):
         seen = []
 
@@ -260,6 +276,7 @@ class TestProgressMode:
 
         assert sum(seen) == 5_000
 
+    @pytest.mark.test_id("UT-110")
     def test_exact_runs_a_counting_pass(self, tmp_path, writer_factory):
         seen = []
 
@@ -274,6 +291,7 @@ class TestProgressMode:
 
         assert sum(seen) == 10_000
 
+    @pytest.mark.test_id("UT-111")
     def test_off_writes_in_one_pass_with_no_progress_events(self, tmp_path, writer_factory):
         node = self._node(PushParquet, tmp_path, writer_factory, progress="off")
 

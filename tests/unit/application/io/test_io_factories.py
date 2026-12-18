@@ -26,18 +26,21 @@ class _FakeWriter(WriterAdapter):
 
 
 class TestReaderFactory:
+    @pytest.mark.test_id("UT-057")
     def test_defaults_include_file_and_database(self):
         factory = ReaderFactory()
 
         assert "file" in factory._adapters
         assert "database" in factory._adapters
 
+    @pytest.mark.test_id("UT-058")
     def test_create_unknown_kind_raises(self):
         factory = ReaderFactory()
 
         with pytest.raises(KeyError, match="Unknown reader kind 'ghost'"):
             factory.create("ghost")
 
+    @pytest.mark.test_id("UT-059")
     def test_register_adds_new_kind(self):
         factory = ReaderFactory()
 
@@ -46,6 +49,7 @@ class TestReaderFactory:
 
         assert isinstance(adapter, _FakeReader)
 
+    @pytest.mark.test_id("UT-060")
     def test_read_creates_and_executes_adapter(self):
         factory = ReaderFactory().register("fake", _FakeReader)
 
@@ -53,6 +57,7 @@ class TestReaderFactory:
 
         assert result.collect().to_dict(as_series=False) == {"value": [7]}
 
+    @pytest.mark.test_id("UT-061")
     def test_constructor_accepts_extra_adapters(self):
         factory = ReaderFactory(adapters={"fake": _FakeReader})
 
@@ -60,18 +65,21 @@ class TestReaderFactory:
 
 
 class TestWriterFactory:
+    @pytest.mark.test_id("UT-062")
     def test_defaults_include_file_and_database(self):
         factory = WriterFactory()
 
         assert "file" in factory._adapters
         assert "database" in factory._adapters
 
+    @pytest.mark.test_id("UT-063")
     def test_create_unknown_kind_raises(self):
         factory = WriterFactory()
 
         with pytest.raises(KeyError, match="Unknown writer kind 'ghost'"):
             factory.create("ghost")
 
+    @pytest.mark.test_id("UT-064")
     def test_register_adds_new_kind(self):
         factory = WriterFactory()
 
@@ -80,6 +88,7 @@ class TestWriterFactory:
 
         assert isinstance(adapter, _FakeWriter)
 
+    @pytest.mark.test_id("UT-065")
     def test_write_creates_and_executes_adapter(self):
         _FakeWriter.calls.clear()
         factory = WriterFactory().register("fake", _FakeWriter)
@@ -88,6 +97,7 @@ class TestWriterFactory:
 
         assert _FakeWriter.calls == [("out", {"a": [1]})]
 
+    @pytest.mark.test_id("UT-066")
     def test_constructor_accepts_extra_adapters(self):
         factory = WriterFactory(adapters={"fake": _FakeWriter})
 

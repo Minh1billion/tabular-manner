@@ -16,6 +16,7 @@ def _graph(nodes, connections):
 
 
 class TestLinearChain:
+    @pytest.mark.test_id("UT-018")
     def test_propagates_schema_through_single_input_nodes(self):
         graph = _graph(
             [
@@ -34,6 +35,7 @@ class TestLinearChain:
 
 
 class TestFanIn:
+    @pytest.mark.test_id("UT-019")
     def test_waits_for_both_branches_before_inferring(self):
         graph = _graph(
             [
@@ -53,6 +55,7 @@ class TestFanIn:
 
 
 class TestErrorReporting:
+    @pytest.mark.test_id("UT-020")
     def test_raises_with_failing_node_id_and_type(self):
         graph = _graph(
             [
@@ -68,6 +71,7 @@ class TestErrorReporting:
         assert excinfo.value.node_id == "sel"
         assert excinfo.value.node_type == "select"
 
+    @pytest.mark.test_id("UT-021")
     def test_error_on_first_node_does_not_reach_downstream(self):
         graph = _graph(
             [

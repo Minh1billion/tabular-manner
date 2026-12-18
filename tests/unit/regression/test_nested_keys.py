@@ -1,8 +1,10 @@
 import polars as pl
+import pytest
 
 from tabular_manner.engine import build_engine
 
 
+@pytest.mark.test_id("UT-455")
 def test_nested_key_is_visible_after_import(tmp_path):
     source = tmp_path / "data.csv"
     pl.DataFrame({"a": [1]}).write_csv(source)

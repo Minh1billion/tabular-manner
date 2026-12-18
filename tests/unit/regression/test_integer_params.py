@@ -5,6 +5,7 @@ from tabular_manner.engine.application.nodes.builtin.transform import Bin, Clip,
 from tabular_manner.engine.domain.models.plan import Plan
 
 
+@pytest.mark.test_id("UT-448")
 @pytest.mark.parametrize(
     "operator_cls, params",
     [
@@ -22,11 +23,13 @@ def test_float_params_accept_integers(operator_cls, params):
     assert result.handle.collect().height == 3
 
 
+@pytest.mark.test_id("UT-449")
 def test_float_params_reject_booleans():
     with pytest.raises(TypeError):
         Power(columns=["a"], exponent=True)
 
 
+@pytest.mark.test_id("UT-450")
 @pytest.mark.parametrize("value", [True, False])
 def test_int_params_reject_booleans(value):
     from tabular_manner.engine.application.nodes.builtin.transform import Limit
@@ -35,6 +38,7 @@ def test_int_params_reject_booleans(value):
         Limit(n=value)
 
 
+@pytest.mark.test_id("UT-451")
 def test_int_params_still_accept_integers():
     from tabular_manner.engine.application.nodes.builtin.transform import Limit
 
@@ -42,6 +46,7 @@ def test_int_params_still_accept_integers():
     assert Limit(n=5).n == 5
 
 
+@pytest.mark.test_id("UT-452")
 def test_list_of_int_rejects_boolean_elements():
     from tabular_manner.engine.domain.models.operator import Operator
 
@@ -49,6 +54,7 @@ def test_list_of_int_rejects_boolean_elements():
     assert Operator._check_type([1, True], (list, int)) is False
 
 
+@pytest.mark.test_id("UT-453")
 def test_bool_spec_is_unchanged():
     from tabular_manner.engine.domain.models.operator import Operator
 

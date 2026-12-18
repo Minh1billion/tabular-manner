@@ -7,16 +7,19 @@ from tabular_manner.engine.infrastructure.reader.database import DatabaseReaderA
 
 
 class TestInit:
+    @pytest.mark.test_id("UT-347")
     def test_requires_table_or_query(self):
         with pytest.raises(ValueError, match="Either 'table' or 'query' must be provided"):
             DatabaseReaderAdapter(dsn="postgresql://localhost/db")
 
+    @pytest.mark.test_id("UT-348")
     def test_accepts_table_only(self):
         adapter = DatabaseReaderAdapter(dsn="postgresql://localhost/db", table="customers")
 
         assert adapter.table == "customers"
         assert adapter.query is None
 
+    @pytest.mark.test_id("UT-349")
     def test_accepts_query_only(self):
         adapter = DatabaseReaderAdapter(dsn="postgresql://localhost/db", query="SELECT 1")
 
@@ -25,6 +28,7 @@ class TestInit:
 
 
 class TestExecute:
+    @pytest.mark.test_id("UT-350")
     def test_builds_select_all_query_from_table(self):
         adapter = DatabaseReaderAdapter(dsn="postgresql://localhost/db", table="customers")
         expected = pl.DataFrame({"a": [1, 2]})
@@ -39,6 +43,7 @@ class TestExecute:
         assert isinstance(result, pl.LazyFrame)
         assert result.collect().to_dict(as_series=False) == {"a": [1, 2]}
 
+    @pytest.mark.test_id("UT-351")
     def test_prefers_explicit_query_over_table(self):
         adapter = DatabaseReaderAdapter(
             dsn="postgresql://localhost/db",
@@ -54,6 +59,7 @@ class TestExecute:
             uri="postgresql://localhost/db",
         )
 
+    @pytest.mark.test_id("UT-352")
     def test_forwards_partition_kwargs_when_set(self):
         adapter = DatabaseReaderAdapter(
             dsn="postgresql://localhost/db",
@@ -72,6 +78,7 @@ class TestExecute:
             partition_num=4,
         )
 
+    @pytest.mark.test_id("UT-353")
     def test_omits_partition_kwargs_when_not_set(self):
         adapter = DatabaseReaderAdapter(dsn="postgresql://localhost/db", table="customers")
 
@@ -84,6 +91,7 @@ class TestExecute:
 
 
 class TestSampleSchema:
+    @pytest.mark.test_id("UT-354")
     def test_wraps_table_query_with_limit_one(self):
         adapter = DatabaseReaderAdapter(dsn="postgresql://localhost/db", table="customers")
 
@@ -96,6 +104,7 @@ class TestSampleSchema:
         )
         assert schema == pl.Schema({"id": pl.Int64})
 
+    @pytest.mark.test_id("UT-355")
     def test_wraps_explicit_query_with_limit_one(self):
         adapter = DatabaseReaderAdapter(
             dsn="postgresql://localhost/db",
@@ -110,6 +119,7 @@ class TestSampleSchema:
             uri="postgresql://localhost/db",
         )
 
+    @pytest.mark.test_id("UT-356")
     def test_does_not_forward_partition_kwargs(self):
         adapter = DatabaseReaderAdapter(
             dsn="postgresql://localhost/db",

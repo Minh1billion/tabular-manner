@@ -7,16 +7,19 @@ from tabular_manner.engine.infrastructure.writer.database import DatabaseWriterA
 
 
 class TestInit:
+    @pytest.mark.test_id("UT-423")
     @pytest.mark.parametrize("mode", ["append", "replace", "fail"])
     def test_accepts_valid_modes(self, mode):
         adapter = DatabaseWriterAdapter(dsn="postgresql://localhost/db", table="customers", if_table_exists=mode)
 
         assert adapter.if_table_exists == mode
 
+    @pytest.mark.test_id("UT-424")
     def test_rejects_invalid_mode(self):
         with pytest.raises(ValueError, match="Unsupported if_table_exists 'overwrite'"):
             DatabaseWriterAdapter(dsn="postgresql://localhost/db", table="customers", if_table_exists="overwrite")
 
+    @pytest.mark.test_id("UT-425")
     def test_defaults_to_append(self):
         adapter = DatabaseWriterAdapter(dsn="postgresql://localhost/db", table="customers")
 
@@ -24,6 +27,7 @@ class TestInit:
 
 
 class TestExecute:
+    @pytest.mark.test_id("UT-426")
     def test_collects_and_writes_to_database(self):
         adapter = DatabaseWriterAdapter(dsn="postgresql://localhost/db", table="customers", if_table_exists="replace")
         lf = pl.LazyFrame({"a": [1, 2]})

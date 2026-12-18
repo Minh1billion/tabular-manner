@@ -1,8 +1,10 @@
 import polars as pl
+import pytest
 
 from tabular_manner.engine import build_engine
 
 
+@pytest.mark.test_id("UT-468")
 def test_validate_reports_errors_from_independent_branches(tmp_path):
     source = tmp_path / "data.csv"
     pl.DataFrame({"a": [1]}).write_csv(source)

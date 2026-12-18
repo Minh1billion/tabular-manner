@@ -10,9 +10,11 @@ def compiler():
 
 
 class TestConstantsAndNames:
+    @pytest.mark.test_id("UT-250")
     def test_evaluates_constant(self, compiler):
         assert compiler.evaluate("42", {}) == 42
 
+    @pytest.mark.test_id("UT-251")
     def test_evaluates_name(self, compiler):
         assert compiler.evaluate("value", {"value": 10}) == 10
 
@@ -22,14 +24,17 @@ class _Holder:
 
 
 class TestAttributeAndCall:
+    @pytest.mark.test_id("UT-252")
     def test_evaluates_attribute_access(self, compiler):
         assert compiler.evaluate("holder.amount", {"holder": _Holder()}) == 100
 
+    @pytest.mark.test_id("UT-253")
     def test_evaluates_method_call(self, compiler):
         result = compiler.evaluate("pl.col('amount')", {"pl": pl})
 
         assert isinstance(result, pl.Expr)
 
+    @pytest.mark.test_id("UT-254")
     def test_evaluates_call_with_kwargs(self, compiler):
         result = compiler.evaluate("pl.lit(5)", {"pl": pl})
 
@@ -37,6 +42,7 @@ class TestAttributeAndCall:
 
 
 class TestBinOp:
+    @pytest.mark.test_id("UT-255")
     @pytest.mark.parametrize(
         "expression,expected",
         [
@@ -52,26 +58,32 @@ class TestBinOp:
 
 
 class TestUnaryOp:
+    @pytest.mark.test_id("UT-256")
     def test_not_negates_value(self, compiler):
         assert compiler.evaluate("not True", {}) is False
         assert compiler.evaluate("not False", {}) is True
 
 
 class TestBoolOp:
+    @pytest.mark.test_id("UT-257")
     def test_and_short_circuits_on_falsy(self, compiler):
         assert compiler.evaluate("False and (1 / 0)", {}) is False
 
+    @pytest.mark.test_id("UT-258")
     def test_or_short_circuits_on_truthy(self, compiler):
         assert compiler.evaluate("True or (1 / 0)", {}) is True
 
+    @pytest.mark.test_id("UT-259")
     def test_and_returns_last_value_when_all_truthy(self, compiler):
         assert compiler.evaluate("1 and 2", {}) == 2
 
+    @pytest.mark.test_id("UT-260")
     def test_or_returns_first_truthy(self, compiler):
         assert compiler.evaluate("0 or 3", {}) == 3
 
 
 class TestCompare:
+    @pytest.mark.test_id("UT-261")
     @pytest.mark.parametrize(
         "expression,expected",
         [
@@ -86,12 +98,14 @@ class TestCompare:
     def test_single_comparison(self, compiler, expression, expected):
         assert compiler.evaluate(expression, {}) is expected
 
+    @pytest.mark.test_id("UT-262")
     def test_chained_comparison(self, compiler):
         assert compiler.evaluate("1 < 2 < 3", {}) is True
         assert compiler.evaluate("1 < 2 < 1", {}) is False
 
 
 class TestUnsupportedSyntax:
+    @pytest.mark.test_id("UT-263")
     def test_raises_for_unsupported_node(self, compiler):
         with pytest.raises(ValueError, match="Unsupported expression syntax"):
             compiler.evaluate("[1, 2, 3]", {})

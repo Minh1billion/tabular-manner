@@ -73,6 +73,7 @@ def blocked_marker(tmp_path, monkeypatch):
 
 
 class TestCancelDuringBlockingSink:
+    @pytest.mark.test_id("IT-001")
     def test_cancel_during_last_sink_publishes_nothing(self, tmp_path, monkeypatch):
         engine = build_engine(storage_root=str(tmp_path / "tm"))
         cancelled = []
@@ -94,6 +95,7 @@ class TestRunIsolated:
     def _settings(self, tmp_path):
         return EngineSettings(storage_root=str(tmp_path / "tm"))
 
+    @pytest.mark.test_id("IT-002")
     def test_completes_and_leaves_no_journal(self, tmp_path):
         events = list(run_isolated(self._settings(tmp_path), _spec(tmp_path, "off")))
 
@@ -101,6 +103,7 @@ class TestRunIsolated:
         assert (tmp_path / "out.parquet").exists()
         assert list((tmp_path / "tm" / ".journal").glob("*")) == []
 
+    @pytest.mark.test_id("IT-003")
     @pytest.mark.parametrize("progress", ["off", "auto"])
     def test_cancel_kills_blocked_run_and_removes_tmp_files(self, tmp_path, progress, blocked_marker):
         # Above PROGRESS_THRESHOLD_ROWS so that progress="auto" takes the batched (collect_batches) path.
@@ -125,6 +128,7 @@ class TestRunIsolated:
         assert time.monotonic() - asked[0] < 2
         assert sorted(p.name for p in tmp_path.iterdir() if p.is_file()) == ["in.parquet"]
 
+    @pytest.mark.test_id("IT-004")
     def test_closing_the_stream_stops_the_child(self, tmp_path):
         stream = run_isolated(self._settings(tmp_path), _spec(tmp_path, "off"))
         next(stream)

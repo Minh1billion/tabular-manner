@@ -4,12 +4,14 @@ from tabular_manner.engine.application.runtime.context_manager import ContextMan
 
 
 class TestRegisterAndGet:
+    @pytest.mark.test_id("UT-246")
     def test_get_returns_registered_resource(self):
         manager = ContextManager()
         manager.register("storage", "a_resource")
 
         assert manager.get("storage") == "a_resource"
 
+    @pytest.mark.test_id("UT-247")
     def test_register_returns_self_for_chaining(self):
         manager = ContextManager()
 
@@ -19,6 +21,7 @@ class TestRegisterAndGet:
         assert manager.get("a") == 1
         assert manager.get("b") == 2
 
+    @pytest.mark.test_id("UT-248")
     def test_get_raises_for_unknown_resource(self):
         manager = ContextManager()
 
@@ -27,6 +30,7 @@ class TestRegisterAndGet:
 
 
 class TestInject:
+    @pytest.mark.test_id("UT-249")
     def test_binds_resources_into_node_operators(self):
         manager = ContextManager()
         manager.register("resource_storage", "a_resource")
