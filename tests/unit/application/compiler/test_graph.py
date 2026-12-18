@@ -38,6 +38,7 @@ def _completed_steps(graph, initial_plan, **kwargs):
 
 
 class TestLinearTraversal:
+    @pytest.mark.test_id("UT-001")
     def test_single_node_is_leaf(self):
         node = Node(id="1", operator=_Passthrough(name="only"))
         graph = Graph({"1": node}, entry_ids=("1",))
@@ -48,6 +49,7 @@ class TestLinearTraversal:
         assert steps[0].node_id == "1"
         assert steps[0].is_leaf
 
+    @pytest.mark.test_id("UT-002")
     def test_chain_of_nodes_visited_in_order(self):
         n1 = Node(id="1", operator=_Passthrough(name="a"))
         n2 = Node(id="2", operator=_Passthrough(name="b"))
@@ -63,6 +65,7 @@ class TestLinearTraversal:
 
 
 class TestFanOut:
+    @pytest.mark.test_id("UT-003")
     def test_two_branches_both_reached(self):
         n1 = Node(id="1", operator=_Passthrough(name="a"))
         n2 = Node(id="2", operator=_Passthrough(name="b"))
@@ -77,6 +80,7 @@ class TestFanOut:
 
 
 class TestFanIn:
+    @pytest.mark.test_id("UT-004")
     def test_waits_for_all_inputs_before_forwarding(self):
         n1 = Node(id="1", operator=_Passthrough(name="a"))
         n2 = Node(id="2", operator=_Passthrough(name="b"))
@@ -95,6 +99,7 @@ class TestFanIn:
 
 
 class TestErrorHandling:
+    @pytest.mark.test_id("UT-005")
     def test_operator_exception_wrapped_in_node_execution_error(self):
         node = Node(id="1", operator=_Failing(name="boom"))
         graph = Graph({"1": node}, entry_ids=("1",))
@@ -107,6 +112,7 @@ class TestErrorHandling:
 
 
 class TestMaxSteps:
+    @pytest.mark.test_id("UT-006")
     def test_exceeding_max_steps_raises_runtime_error(self):
         n1 = Node(id="1", operator=_Passthrough(name="a"))
         n2 = Node(id="2", operator=_Passthrough(name="b"))
@@ -117,6 +123,7 @@ class TestMaxSteps:
         with pytest.raises(RuntimeError, match="exceeded max_steps"):
             list(graph.traverse(_initial_plan(), max_steps=3))
 
+    @pytest.mark.test_id("UT-007")
     def test_default_max_steps_based_on_edge_count(self):
         n1 = Node(id="1", operator=_Passthrough(name="a"))
         n2 = Node(id="2", operator=_Passthrough(name="b"))

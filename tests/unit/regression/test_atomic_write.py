@@ -6,6 +6,7 @@ from tabular_manner.engine import build_engine
 DATA = {"a": [1, 2, 3]}
 
 
+@pytest.mark.test_id("UT-427")
 @pytest.mark.parametrize("fmt", ["csv", "parquet", "arrow"])
 def test_file_sink_can_overwrite_its_own_source(tmp_path, fmt):
     path = str(tmp_path / f"data.{fmt}")
@@ -26,6 +27,7 @@ def test_file_sink_can_overwrite_its_own_source(tmp_path, fmt):
     assert reader(path).to_dict(as_series=False) == DATA
 
 
+@pytest.mark.test_id("UT-428")
 def test_internal_sink_can_overwrite_its_own_source(tmp_path):
     engine = build_engine(storage_root=str(tmp_path))
     source = tmp_path / "data.csv"

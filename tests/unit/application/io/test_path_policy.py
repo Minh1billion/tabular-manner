@@ -10,12 +10,14 @@ def _csv(path):
     pl.DataFrame({"a": [1, 2, 3]}).write_csv(path)
 
 
+@pytest.mark.test_id("UT-067")
 def test_default_factories_are_unrestricted(tmp_path):
     f = tmp_path / "x.csv"
     _csv(f)
     assert ReaderFactory().read("file", path=str(f), format="csv").collect().height == 3
 
 
+@pytest.mark.test_id("UT-068")
 def test_reader_blocks_outside_roots(tmp_path):
     inside, outside = tmp_path / "in", tmp_path / "out"
     inside.mkdir()
@@ -30,6 +32,7 @@ def test_reader_blocks_outside_roots(tmp_path):
         factory.read("file", path=str(inside / ".." / "out" / "b.csv"), format="csv")
 
 
+@pytest.mark.test_id("UT-069")
 def test_symlink_escape_is_blocked(tmp_path):
     inside, outside = tmp_path / "in", tmp_path / "out"
     inside.mkdir()
@@ -43,11 +46,13 @@ def test_symlink_escape_is_blocked(tmp_path):
         ReaderFactory(allowed_roots=[inside]).read("file", path=str(inside / "link.csv"), format="csv")
 
 
+@pytest.mark.test_id("UT-070")
 def test_urls_rejected_when_roots_set(tmp_path):
     with pytest.raises(ValueError, match="not allowed"):
         ReaderFactory(allowed_roots=[tmp_path]).read("file", path="s3://bucket/x.csv", format="csv")
 
 
+@pytest.mark.test_id("UT-071")
 def test_writer_blocks_outside_roots(tmp_path):
     inside = tmp_path / "in"
     inside.mkdir()
@@ -60,6 +65,7 @@ def test_writer_blocks_outside_roots(tmp_path):
     assert not (tmp_path / "evil.csv").exists()
 
 
+@pytest.mark.test_id("UT-072")
 def test_engine_end_to_end_with_roots(tmp_path):
     inside, outside = tmp_path / "in", tmp_path / "out"
     inside.mkdir()
@@ -84,6 +90,7 @@ def test_engine_end_to_end_with_roots(tmp_path):
     assert bad[-1]["event"] == "failed" and not (outside / "o.csv").exists()
 
 
+@pytest.mark.test_id("UT-073")
 def test_lifecycle_passes_allowed_roots(tmp_path):
     from tabular_manner.engine.lifecycle import EngineLifecycle, EngineSettings
 

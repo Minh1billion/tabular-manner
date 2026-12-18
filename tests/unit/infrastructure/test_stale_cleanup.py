@@ -34,6 +34,7 @@ def _tmp_name(name="out.parquet"):
 
 
 class TestLocalCleanup:
+    @pytest.mark.test_id("UT-414")
     def test_removes_only_old_tmp_files(self, tmp_path):
         repository = LocalResourceStorageRepository(root=tmp_path)
         old = _file(tmp_path / "default" / _tmp_name(), age_hours=48)
@@ -46,6 +47,7 @@ class TestLocalCleanup:
 
 
 class TestTmpJournal:
+    @pytest.mark.test_id("UT-415")
     def test_sweeps_recorded_file_outside_storage_root(self, tmp_path):
         journal = TmpJournal(tmp_path / "root" / ".journal")
         old = _file(tmp_path / "user" / _tmp_name(), age_hours=48)
@@ -57,6 +59,7 @@ class TestTmpJournal:
         assert not old.exists() and fresh.exists()
         assert len(list(journal.directory.iterdir())) == 1
 
+    @pytest.mark.test_id("UT-416")
     def test_never_deletes_a_file_without_tmp_suffix(self, tmp_path):
         journal = TmpJournal(tmp_path / ".journal")
         victim = _file(tmp_path / "keep.parquet", age_hours=48)
@@ -66,6 +69,7 @@ class TestTmpJournal:
         journal.cleanup_stale(timedelta(0))
         assert victim.exists()
 
+    @pytest.mark.test_id("UT-417")
     @pytest.mark.parametrize("outcome", ["commit", "abort"])
     def test_entry_is_forgotten_after_scope_ends(self, tmp_path, outcome):
         journal = TmpJournal(tmp_path / ".journal")
@@ -108,6 +112,7 @@ class _CleanupClient:
 
 
 class TestS3Cleanup:
+    @pytest.mark.test_id("UT-418")
     def test_removes_old_staging_objects_and_own_uploads_of_any_format(self):
         old = datetime.now(timezone.utc) - timedelta(hours=48)
         new = datetime.now(timezone.utc)
@@ -131,6 +136,7 @@ class TestS3Cleanup:
 
 
 class TestStaleCleaner:
+    @pytest.mark.test_id("UT-419")
     def test_sweeps_on_start_and_stops(self):
         calls = []
 
@@ -147,6 +153,7 @@ class TestStaleCleaner:
         cleaner.stop()
         assert calls == [DAY]
 
+    @pytest.mark.test_id("UT-420")
     def test_failure_is_swallowed(self):
         class Target:
             def cleanup_stale(self, older_than):
@@ -154,6 +161,7 @@ class TestStaleCleaner:
 
         assert StaleCleaner(Target(), interval=DAY, min_age=DAY).run_once() == 0
 
+    @pytest.mark.test_id("UT-421")
     def test_lifecycle_cleans_storage_root_and_journaled_paths(self, tmp_path):
         root = tmp_path / "root"
         inside = _file(root / "default" / _tmp_name(), age_hours=48)
@@ -168,6 +176,7 @@ class TestStaleCleaner:
         lifecycle.stop()
         assert not inside.exists() and not outside.exists()
 
+    @pytest.mark.test_id("UT-422")
     def test_file_sink_records_its_tmp_file(self, tmp_path, monkeypatch):
         recorded = []
         monkeypatch.setattr(TmpJournal, "record", lambda self, path: recorded.append(str(path)))

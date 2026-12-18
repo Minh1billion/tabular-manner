@@ -1,9 +1,11 @@
 import polars as pl
+import pytest
 
 from tabular_manner.engine.application.runtime.progress import ProgressTracker
 
 
 class TestProgressTracker:
+    @pytest.mark.test_id("UT-264")
     def test_counts_rows_only_when_plan_runs(self):
         tracker = ProgressTracker()
         lf = tracker.tap(pl.DataFrame({"a": range(10)}).lazy(), "n1")
@@ -14,6 +16,7 @@ class TestProgressTracker:
 
         assert tracker.snapshot() == {"n1": 10}
 
+    @pytest.mark.test_id("UT-265")
     def test_each_node_counts_its_own_output(self):
         tracker = ProgressTracker()
         lf = tracker.tap(pl.DataFrame({"a": range(10)}).lazy(), "fetch")
@@ -23,6 +26,7 @@ class TestProgressTracker:
 
         assert tracker.snapshot() == {"fetch": 10, "filter": 4}
 
+    @pytest.mark.test_id("UT-266")
     def test_tap_keeps_schema_and_data(self):
         tracker = ProgressTracker()
         source = pl.DataFrame({"a": [1, 2], "b": ["x", "y"]})
@@ -32,6 +36,7 @@ class TestProgressTracker:
         assert tapped.collect_schema() == source.schema
         assert tapped.collect().equals(source)
 
+    @pytest.mark.test_id("UT-267")
     def test_snapshot_is_a_copy(self):
         tracker = ProgressTracker()
         tracker.tap(pl.LazyFrame({"a": [1]}), "n1")
@@ -42,6 +47,7 @@ class TestProgressTracker:
 
 
 class TestProgressTrackerControl:
+    @pytest.mark.test_id("UT-268")
     def test_paused_batches_are_not_counted(self):
         tracker = ProgressTracker()
         lf = tracker.tap(pl.LazyFrame({"a": range(5)}), "n1")
@@ -53,6 +59,7 @@ class TestProgressTrackerControl:
         lf.collect()
         assert tracker.snapshot() == {"n1": 5}
 
+    @pytest.mark.test_id("UT-269")
     def test_reset_and_scoped_snapshot(self):
         tracker = ProgressTracker()
         tracker.tap(pl.LazyFrame({"a": range(3)}), "n1").collect()
@@ -65,6 +72,7 @@ class TestProgressTrackerControl:
         assert tracker.snapshot() == {"n1": 0, "n2": 4}
 
 
+@pytest.mark.test_id("UT-270")
 def test_alias_reports_target_rows_without_tapping():
     tracker = ProgressTracker()
     lf = tracker.tap(pl.LazyFrame({"a": [1, 2, 3]}), "filter")
@@ -74,6 +82,7 @@ def test_alias_reports_target_rows_without_tapping():
     assert tracker.snapshot(["filter", "select", "derive"]) == {"filter": 3, "select": 3, "derive": 3}
 
 
+@pytest.mark.test_id("UT-271")
 def test_alias_follows_reset_of_target():
     tracker = ProgressTracker()
     pl.LazyFrame({"a": [1, 2]}).pipe(tracker.tap, "filter").collect()
@@ -82,6 +91,7 @@ def test_alias_follows_reset_of_target():
     assert tracker.snapshot(["filter", "select"]) == {"filter": 0, "select": 0}
 
 
+@pytest.mark.test_id("UT-272")
 def test_row_preserving_nodes_add_no_tap_but_keep_counts():
     import polars as pl_
 

@@ -58,6 +58,7 @@ def _double_pipeline(node_id: str = "2") -> dict:
 
 
 class TestRegisterTransform:
+    @pytest.mark.test_id("IT-059")
     def test_registers_successfully(self, engine):
         events = list(
             engine.node_library.register_transform(
@@ -72,11 +73,13 @@ class TestRegisterTransform:
         assert "double" in engine.registry_provider.get().keys()
         assert not engine.registry_provider.get().is_builtin("double")
 
+    @pytest.mark.test_id("IT-060")
     def test_rejects_name_colliding_with_builtin(self, engine):
         events = list(engine.node_library.register_transform(name="select", expression="value * 2"))
         error = _failed(events)
         assert "already registered" in error["error"]
 
+    @pytest.mark.test_id("IT-061")
     @pytest.mark.parametrize(
         "expression",
         [
@@ -95,12 +98,14 @@ class TestRegisterTransform:
         _failed(events)
         assert "malicious" not in engine.registry_provider.get().keys()
 
+    @pytest.mark.test_id("IT-062")
     def test_rejected_expression_is_not_persisted(self, engine, node_library_root):
         list(engine.node_library.register_transform(name="malicious", expression="pl.read_csv('/etc/passwd')"))
         assert not (node_library_root / "malicious.json").exists()
 
 
 class TestUsingCustomTransformInPipeline:
+    @pytest.mark.test_id("IT-063")
     def test_pipeline_produces_correct_values(self, engine):
         list(engine.node_library.register_transform(name="double", expression="value * 2"))
 
@@ -115,6 +120,7 @@ class TestUsingCustomTransformInPipeline:
 
 
 class TestUnregisterTransform:
+    @pytest.mark.test_id("IT-064")
     def test_unregister_then_reuse_fails_validation(self, engine):
         list(engine.node_library.register_transform(name="double", expression="value * 2"))
 
@@ -126,17 +132,20 @@ class TestUnregisterTransform:
         error = _failed(run_events)
         assert "double" in error["error"]
 
+    @pytest.mark.test_id("IT-065")
     def test_cannot_unregister_builtin(self, engine):
         events = list(engine.node_library.unregister_node("select"))
         error = _failed(events)
         assert "built-in" in error["error"]
 
+    @pytest.mark.test_id("IT-066")
     def test_unregister_unknown_custom_transform_fails(self, engine):
         events = list(engine.node_library.unregister_node("does_not_exist"))
         _failed(events)
 
 
 class TestDescribeNodes:
+    @pytest.mark.test_id("IT-067")
     def test_describes_builtin_operator_metadata(self, engine):
         events = list(engine.node_library.describe_nodes())
         data = _completed(events)
@@ -147,6 +156,7 @@ class TestDescribeNodes:
         assert select["fan_in"] is False
         assert select["in_ports"] is None
 
+    @pytest.mark.test_id("IT-068")
     def test_describes_fan_in_operator_metadata(self, engine):
         events = list(engine.node_library.describe_nodes())
         data = _completed(events)
@@ -155,6 +165,7 @@ class TestDescribeNodes:
         assert join["fan_in"] is True
         assert join["in_ports"] == ["left", "right"]
 
+    @pytest.mark.test_id("IT-069")
     def test_describes_registered_custom_transform(self, engine):
         list(engine.node_library.register_transform(name="double", expression="value * 2"))
 
@@ -165,6 +176,7 @@ class TestDescribeNodes:
         assert double["required"] == {"columns": "list[str]"}
         assert not any(d["type"] == "double" for d in data["builtin"])
 
+    @pytest.mark.test_id("IT-070")
     def test_unregistered_custom_transform_disappears(self, engine):
         list(engine.node_library.register_transform(name="double", expression="value * 2"))
         list(engine.node_library.unregister_node("double"))
@@ -176,12 +188,14 @@ class TestDescribeNodes:
 
 
 class TestGetAndListNodes:
+    @pytest.mark.test_id("IT-071")
     def test_get_returns_definition(self, engine):
         list(engine.node_library.register_transform(name="double", expression="value * 2", description="x2"))
         events = list(engine.node_library.get_node("double"))
         data = _completed(events)
         assert data["description"] == "x2"
 
+    @pytest.mark.test_id("IT-072")
     def test_list_reflects_current_state(self, engine):
         events = list(engine.node_library.list_nodes())
         data = _completed(events)
@@ -200,6 +214,7 @@ class TestGetAndListNodes:
 
 
 class TestPersistenceAcrossRestart:
+    @pytest.mark.test_id("IT-073")
     def test_custom_transform_survives_restart(self, storage_root):
         engine_a = build_engine(storage_root=str(storage_root))
         list(engine_a.node_library.register_transform(name="double", expression="value * 2"))

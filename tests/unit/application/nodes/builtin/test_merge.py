@@ -10,6 +10,7 @@ def _plan(data: dict, history=(), meta=None) -> Plan:
 
 
 class TestUnion:
+    @pytest.mark.test_id("UT-112")
     def test_concatenates_rows_from_both_plans(self):
         node = Union(name="merged")
         left = _plan({"a": [1]}, history=("left",))
@@ -21,6 +22,7 @@ class TestUnion:
         assert sorted(collected["a"].to_list()) == [1, 2]
         assert port == "out"
 
+    @pytest.mark.test_id("UT-113")
     def test_merges_history_and_appends_name(self):
         node = Union(name="merged")
         left = _plan({"a": [1]}, history=("left",))
@@ -30,6 +32,7 @@ class TestUnion:
 
         assert result.history == ("left", "right", "merged")
 
+    @pytest.mark.test_id("UT-114")
     def test_merges_meta_from_both_plans(self):
         node = Union(name="merged")
         left = _plan({"a": [1]}, meta={"x": 1})
@@ -39,6 +42,7 @@ class TestUnion:
 
         assert result.meta == {"x": 1, "y": 2}
 
+    @pytest.mark.test_id("UT-115")
     def test_how_relaxed_allows_mismatched_dtypes(self):
         node = Union(name="merged", how="vertical_relaxed")
         left = _plan({"a": [1, 2]})
@@ -51,6 +55,7 @@ class TestUnion:
 
 
 class TestJoin:
+    @pytest.mark.test_id("UT-116")
     def test_joins_on_common_column(self):
         node = Join(name="joined", on=["customer"])
         left = _plan({"customer": ["a", "b"], "amount": [10, 20]})
@@ -62,6 +67,7 @@ class TestJoin:
         assert collected["quantity"].to_list() == [1, 2]
         assert port == "out"
 
+    @pytest.mark.test_id("UT-117")
     def test_inner_join_drops_unmatched_rows(self):
         node = Join(name="joined", on=["customer"])
         left = _plan({"customer": ["a", "b"], "amount": [10, 20]})
@@ -72,6 +78,7 @@ class TestJoin:
 
         assert collected.height == 1
 
+    @pytest.mark.test_id("UT-118")
     def test_left_join_keeps_unmatched_rows(self):
         node = Join(name="joined", on=["customer"], how="left")
         left = _plan({"customer": ["a", "b"], "amount": [10, 20]})
@@ -82,6 +89,7 @@ class TestJoin:
 
         assert collected.height == 2
 
+    @pytest.mark.test_id("UT-119")
     def test_requires_on_param(self):
         with pytest.raises(ValueError, match="'on' is required"):
             Join(name="joined")

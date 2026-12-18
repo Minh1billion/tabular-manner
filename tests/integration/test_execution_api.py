@@ -32,21 +32,25 @@ def _events_by_name(events):
 
 
 class TestValidate:
+    @pytest.mark.test_id("IT-028")
     def test_valid_spec_yields_valid_event(self, engine):
         events = list(engine.execution.validate(_simple_spec()))
 
         assert _events_by_name(events) == {"validating", "valid"}
 
+    @pytest.mark.test_id("IT-029")
     def test_invalid_spec_yields_failed_event(self, engine):
         events = list(engine.execution.validate({"nodes": [], "connections": []}))
 
         assert "failed" in _events_by_name(events)
 
+    @pytest.mark.test_id("IT-030")
     def test_does_not_populate_graphs_cache(self, engine):
         list(engine.execution.validate(_simple_spec()))
 
         assert engine.execution._graphs == {}
 
+    @pytest.mark.test_id("IT-031")
     def test_schema_error_reports_failing_node_id_and_type(self, engine):
         spec = {
             "nodes": [
@@ -62,6 +66,7 @@ class TestValidate:
         assert failed["node_id"] == "2"
         assert failed["node_type"] == "select"
 
+    @pytest.mark.test_id("IT-032")
     def test_missing_resource_reports_failing_node_id_and_type(self, engine):
         spec = {
             "nodes": [{"id": "1", "type": "fetch_internal", "name": "Fetch", "params": {"key": "missing_key"}}],
@@ -76,6 +81,7 @@ class TestValidate:
 
 
 class TestCompile:
+    @pytest.mark.test_id("IT-033")
     def test_compile_yields_compiled_event(self, engine):
         events = list(engine.execution._compile(_simple_spec()))
 
@@ -84,6 +90,7 @@ class TestCompile:
         assert compiled["data"]["entries"] == ["1"]
         assert compiled["data"]["node_count"] == 2
 
+    @pytest.mark.test_id("IT-034")
     def test_compile_invalid_spec_yields_failed_event(self, engine):
         events = list(engine.execution._compile({"nodes": [], "connections": []}))
 
@@ -91,6 +98,7 @@ class TestCompile:
 
 
 class TestExecuteWithSpec:
+    @pytest.mark.test_id("IT-035")
     def test_execute_with_spec_compiles_and_runs(self, engine):
         events = list(engine.execution.execute(spec=_simple_spec()))
 
@@ -99,6 +107,7 @@ class TestExecuteWithSpec:
 
 
 class TestExecuteWithExecutionId:
+    @pytest.mark.test_id("IT-036")
     def test_reuses_compiled_graph(self, engine):
         first_run = list(engine.execution.execute(spec=_simple_spec()))
         execution_id = next(e for e in first_run if e["event"] == "compiled")["data"]["execution_id"]
@@ -108,12 +117,14 @@ class TestExecuteWithExecutionId:
 
         assert completed["data"]["execution_id"] == execution_id
 
+    @pytest.mark.test_id("IT-037")
     def test_unknown_execution_id_raises_failed_event(self, engine):
         events = list(engine.execution.execute(execution_id="does-not-exist"))
 
         error = next(e for e in events if e["event"] == "failed")
         assert "Unknown execution_id" in error["error"]
 
+    @pytest.mark.test_id("IT-038")
     def test_neither_execution_id_nor_spec_raises_failed_event(self, engine):
         events = list(engine.execution.execute())
 
@@ -122,18 +133,21 @@ class TestExecuteWithExecutionId:
 
 
 class TestExecuteCancel:
+    @pytest.mark.test_id("IT-039")
     def test_cancel_before_start_yields_cancelled_event(self, engine):
         events = list(engine.execution.execute(spec=_simple_spec(), cancel_check=lambda: True))
 
         assert _events_by_name(events) >= {"compiled", "cancelled"}
         assert "completed" not in _events_by_name(events)
 
+    @pytest.mark.test_id("IT-040")
     def test_cancel_discards_cached_graph(self, engine):
         events = list(engine.execution.execute(spec=_simple_spec(), cancel_check=lambda: True))
         execution_id = next(e for e in events if e["event"] == "cancelled")["data"]["execution_id"]
 
         assert execution_id not in engine.execution._graphs
 
+    @pytest.mark.test_id("IT-041")
     def test_cancel_mid_traversal_stops_before_completed(self, engine):
         calls = {"n": 0}
 
@@ -146,6 +160,7 @@ class TestExecuteCancel:
         assert "cancelled" in _events_by_name(events)
         assert "completed" not in _events_by_name(events)
 
+    @pytest.mark.test_id("IT-042")
     def test_no_cancel_check_runs_to_completion(self, engine):
         events = list(engine.execution.execute(spec=_simple_spec(), cancel_check=lambda: False))
 
@@ -170,6 +185,7 @@ class TestOutputCommit:
             connections.append({"from": "1", "to": node_id})
         return {"nodes": nodes, "connections": connections}
 
+    @pytest.mark.test_id("IT-043")
     def test_outputs_appear_only_when_execution_completes(self, engine, tmp_path):
         spec = self._spec(tmp_path)
         visible_before_completed = []
@@ -186,6 +202,7 @@ class TestOutputCommit:
         assert not any(any(flags) for flags in visible_before_completed)
         assert not [p for p in tmp_path.iterdir() if ".tmp-" in p.name]
 
+    @pytest.mark.test_id("IT-044")
     def test_cancel_after_first_sink_leaves_no_outputs(self, engine, tmp_path):
         spec = self._spec(tmp_path)
         seen = {"leaves": 0}
@@ -203,6 +220,7 @@ class TestOutputCommit:
         assert not list(tmp_path.glob("out*.parquet"))
         assert not [p for p in tmp_path.iterdir() if ".tmp-" in p.name]
 
+    @pytest.mark.test_id("IT-045")
     def test_failure_after_first_sink_leaves_no_outputs(self, engine, tmp_path):
         spec = self._spec(tmp_path)
         spec["nodes"].append(
@@ -216,6 +234,7 @@ class TestOutputCommit:
         assert not list(tmp_path.glob("out*.parquet"))
         assert not [p for p in tmp_path.iterdir() if ".tmp-" in p.name]
 
+    @pytest.mark.test_id("IT-046")
     def test_second_execution_keeps_previous_output_until_it_completes(self, engine, tmp_path):
         spec = self._spec(tmp_path, sinks=1)
         list(engine.execution.execute(spec=spec))
@@ -233,6 +252,7 @@ class TestOutputCommit:
 
 
 class TestExecuteFailure:
+    @pytest.mark.test_id("IT-047")
     def test_node_failure_reports_node_id_and_type(self, engine):
         spec = {
             "nodes": [{"id": "1", "type": "fetch_internal", "name": "Fetch", "params": {"key": "missing_key"}}],
@@ -284,6 +304,7 @@ class TestRunProgress:
             "connections": [{"from": "1", "to": "2"}, {"from": "2", "to": "3"}],
         }
 
+    @pytest.mark.test_id("IT-048")
     def test_nothing_completes_before_data_flows(self, big_engine, tmp_path):
         events = list(big_engine.execution.execute(spec=self._spec(tmp_path)))
 
@@ -293,6 +314,7 @@ class TestRunProgress:
         assert completed and min(completed) > first_progress
         assert _index(events, "node_started", "1") > _index(events, "running")
 
+    @pytest.mark.test_id("IT-049")
     def test_every_node_reports_rows_and_sink_reports_total(self, big_engine, tmp_path):
         events = list(big_engine.execution.execute(spec=self._spec(tmp_path)))
 
@@ -307,6 +329,7 @@ class TestRunProgress:
         assert sink_totals == {1_000_000}
         assert pl.read_parquet(tmp_path / "out.parquet").height == 1_000_000
 
+    @pytest.mark.test_id("IT-050")
     def test_sink_reports_partial_progress_in_chunks(self, big_engine, tmp_path):
         events = list(big_engine.execution.execute(spec=self._spec(tmp_path)))
 
@@ -316,6 +339,7 @@ class TestRunProgress:
         assert 0 < sink[0]["rows_processed"] < sink[0]["rows_total"]
         assert sink[-1]["rows_processed"] == sink[-1]["rows_total"]
 
+    @pytest.mark.test_id("IT-051")
     def test_completion_order_and_counters(self, big_engine, tmp_path):
         events = list(big_engine.execution.execute(spec=self._spec(tmp_path)))
 
@@ -327,6 +351,7 @@ class TestRunProgress:
         assert [e["rows_processed"] for e in done] == [2_000_000, 1_000_000, 1_000_000]
         assert events[-1]["event"] == "completed"
 
+    @pytest.mark.test_id("IT-052")
     def test_fast_path_still_reports_final_rows(self, big_engine, tmp_path):
         spec = self._spec(tmp_path, threshold=10_000_000)
 
@@ -354,6 +379,7 @@ class TestRunProgress:
         connections.append({"from": previous, "to": "3"})
         return {"nodes": nodes, "connections": connections}
 
+    @pytest.mark.test_id("IT-053")
     def test_auto_reports_total_from_source_when_rows_are_preserved(self, big_engine, tmp_path):
         events = list(big_engine.execution.execute(spec=self._plain_spec(tmp_path, "auto", with_filter=False)))
 
@@ -361,6 +387,7 @@ class TestRunProgress:
         assert totals == {2_000_000}
         assert pl.read_parquet(tmp_path / "out.parquet").height == 2_000_000
 
+    @pytest.mark.test_id("IT-054")
     def test_auto_reports_unknown_total_after_row_changing_node(self, big_engine, tmp_path):
         events = list(big_engine.execution.execute(spec=self._plain_spec(tmp_path, "auto", with_filter=True)))
 
@@ -368,6 +395,7 @@ class TestRunProgress:
         assert totals == {None}
         assert pl.read_parquet(tmp_path / "out.parquet").height == 1_000_000
 
+    @pytest.mark.test_id("IT-055")
     def test_off_writes_without_chunked_progress(self, big_engine, tmp_path):
         events = list(big_engine.execution.execute(spec=self._plain_spec(tmp_path, "off", with_filter=True)))
 
@@ -378,6 +406,7 @@ class TestRunProgress:
         assert done == {"1": 2_000_000, "2": 1_000_000, "3": 1_000_000}
         assert pl.read_parquet(tmp_path / "out.parquet").height == 1_000_000
 
+    @pytest.mark.test_id("IT-056")
     def test_branches_do_not_double_count_shared_upstream(self, big_engine, tmp_path):
         spec = {
             "nodes": [
@@ -395,6 +424,7 @@ class TestRunProgress:
         assert {e["node_id"]: e["rows_processed"] for e in done} == {"1": 2_000_000, "2": 2_000_000, "3": 2_000_000}
         assert events[-1]["event"] == "completed"
 
+    @pytest.mark.test_id("IT-057")
     def test_leaf_without_sink_completes_without_rows(self, engine):
         events = list(engine.execution.execute(spec=_simple_spec()))
 
@@ -403,6 +433,7 @@ class TestRunProgress:
         assert done == {"1": None, "2": None}
         assert _index(events, "leaf_reached") < _index(events, "node_completed")
 
+    @pytest.mark.test_id("IT-058")
     def test_tracking_can_be_disabled(self, big_engine, tmp_path):
         events = list(big_engine.execution.execute(spec=self._spec(tmp_path), track_progress=False))
 

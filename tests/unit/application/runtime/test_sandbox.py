@@ -9,6 +9,7 @@ def sandbox():
 
 
 class TestSandboxBlocksArbitraryPlCalls:
+    @pytest.mark.test_id("UT-273")
     @pytest.mark.parametrize(
         "expression",
         [
@@ -31,6 +32,7 @@ class TestSandboxBlocksArbitraryPlCalls:
         with pytest.raises(ValueError):
             sandbox.check_expression(expression)
 
+    @pytest.mark.test_id("UT-274")
     def test_blocked_expression_never_reaches_eval(self, sandbox, tmp_path):
         target = tmp_path / "should_not_exist.parquet"
         expression = f"pl.read_csv('/etc/passwd').write_parquet('{target}')"
@@ -42,6 +44,7 @@ class TestSandboxBlocksArbitraryPlCalls:
 
 
 class TestSandboxAdversarial:
+    @pytest.mark.test_id("UT-275")
     @pytest.mark.parametrize(
         "expression",
         [
@@ -87,20 +90,24 @@ class TestSandboxAdversarial:
         with pytest.raises(ValueError):
             sandbox.check_expression(expression)
 
+    @pytest.mark.test_id("UT-276")
     def test_blocked_dunder_attribute_regardless_of_base(self, sandbox):
         with pytest.raises(ValueError):
             sandbox.check_expression("pl.col('a')._private_field")
 
+    @pytest.mark.test_id("UT-277")
     def test_blocked_free_function_call_without_attribute(self, sandbox):
         with pytest.raises(ValueError):
             sandbox.check_expression("str(df)")
 
+    @pytest.mark.test_id("UT-278")
     def test_allowed_names_are_enforced_even_for_arbitrary_identifiers(self, sandbox):
         with pytest.raises(ValueError):
             sandbox.check_expression("os", allowed_names=frozenset({"df", "pl"}))
 
 
 class TestSandboxBlocksAttributeChainBypass:
+    @pytest.mark.test_id("UT-279")
     @pytest.mark.parametrize(
         "expression",
         [
@@ -114,12 +121,14 @@ class TestSandboxBlocksAttributeChainBypass:
         with pytest.raises(ValueError):
             sandbox.check_expression(expression)
 
+    @pytest.mark.test_id("UT-280")
     def test_blocked_value_identifier_chain(self, sandbox):
         with pytest.raises(ValueError):
             sandbox.check_expression("value.map_elements(pl.col)", allowed_names=frozenset({"value", "pl"}))
 
 
 class TestSandboxAllowsLegitimateExpressions:
+    @pytest.mark.test_id("UT-281")
     @pytest.mark.parametrize(
         "expression",
         [

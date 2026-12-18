@@ -27,19 +27,23 @@ def service(repository, registry_provider):
 
 
 class TestRegisterTransformValidation:
+    @pytest.mark.test_id("UT-224")
     def test_rejects_empty_expression(self, service):
         with pytest.raises(ValueError, match="'expression' must not be empty"):
             service.register_transform(name="blank", expression="   ")
 
+    @pytest.mark.test_id("UT-225")
     def test_rejects_expression_not_returning_expr(self, service):
         with pytest.raises(TypeError, match="must evaluate to a polars Expr"):
             service.register_transform(name="not_expr", expression="1 + 1")
 
+    @pytest.mark.test_id("UT-226")
     @pytest.mark.parametrize("name", ["", "1double", "double-it", "double it"])
     def test_rejects_invalid_identifier_name(self, service, name):
         with pytest.raises(ValueError, match="non-empty identifier"):
             service.register_transform(name=name, expression="value * 2")
 
+    @pytest.mark.test_id("UT-227")
     def test_rejects_name_already_registered(self, service):
         service.register_transform(name="dup", expression="value * 2")
 
@@ -48,6 +52,7 @@ class TestRegisterTransformValidation:
 
 
 class TestPersistAndRegisterRollback:
+    @pytest.mark.test_id("UT-228")
     def test_deletes_persisted_definition_when_registration_fails(self, repository, tmp_path):
         class _ExplodingRegistry:
             def keys(self):
@@ -71,6 +76,7 @@ class TestPersistAndRegisterRollback:
 
 
 class TestLoadPersistedSkipsAlreadyRegistered:
+    @pytest.mark.test_id("UT-229")
     def test_skips_names_already_in_registry(self, repository, registry_provider, registry):
         service = LibraryService(repository=repository, registry_provider=registry_provider, sandbox=Sandbox())
         service.register_transform(name="double", expression="value * 2")
@@ -90,6 +96,7 @@ class TestLoadPersistedSkipsAlreadyRegistered:
 
 
 class TestDescribeOperator:
+    @pytest.mark.test_id("UT-230")
     def test_describes_builtin_operator(self, service, registry):
         operator_cls = registry.get("select")
 
@@ -101,6 +108,7 @@ class TestDescribeOperator:
         assert description["fan_in"] is False
         assert description["in_ports"] is None
 
+    @pytest.mark.test_id("UT-231")
     def test_describes_fan_in_operator_with_in_ports(self, service, registry):
         operator_cls = registry.get("join")
 
@@ -109,6 +117,7 @@ class TestDescribeOperator:
         assert description["fan_in"] is True
         assert description["in_ports"] == ["left", "right"]
 
+    @pytest.mark.test_id("UT-232")
     def test_describes_custom_transform_operator(self, service):
         definition = service.register_transform(name="double", expression="value * 2")
         node_cls = _build_operator_class(definition)
@@ -120,6 +129,7 @@ class TestDescribeOperator:
 
 
 class TestDescribeNodes:
+    @pytest.mark.test_id("UT-233")
     def test_includes_builtin_and_custom(self, service):
         service.register_transform(name="double", expression="value * 2")
 
@@ -130,6 +140,7 @@ class TestDescribeNodes:
         assert "select" in builtin_types
         assert "double" in custom_types
 
+    @pytest.mark.test_id("UT-234")
     def test_excludes_custom_from_builtin(self, service):
         service.register_transform(name="double", expression="value * 2")
 

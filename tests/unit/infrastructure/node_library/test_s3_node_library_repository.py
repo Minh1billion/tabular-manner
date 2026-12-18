@@ -37,6 +37,7 @@ def _body_stream(payload: dict) -> "io.BytesIO":
 
 
 class TestSave:
+    @pytest.mark.test_id("UT-340")
     def test_puts_json_body_under_prefixed_key(self, repository, stubber):
         definition = _definition()
 
@@ -65,6 +66,7 @@ class TestSave:
 
 
 class TestGet:
+    @pytest.mark.test_id("UT-341")
     def test_returns_definition_when_present(self, repository, stubber):
         payload = {
             "name": "double",
@@ -82,6 +84,7 @@ class TestGet:
 
         assert result == _definition()
 
+    @pytest.mark.test_id("UT-342")
     def test_raises_key_error_when_missing(self, repository, stubber):
         stubber.add_client_error(
             "get_object",
@@ -95,6 +98,7 @@ class TestGet:
 
 
 class TestDelete:
+    @pytest.mark.test_id("UT-343")
     def test_deletes_existing_definition(self, repository, stubber):
         stubber.add_response(
             "head_object",
@@ -111,6 +115,7 @@ class TestDelete:
 
         stubber.assert_no_pending_responses()
 
+    @pytest.mark.test_id("UT-344")
     def test_raises_key_error_when_missing(self, repository, stubber):
         stubber.add_client_error(
             "head_object",
@@ -124,6 +129,7 @@ class TestDelete:
 
 
 class TestList:
+    @pytest.mark.test_id("UT-345")
     def test_returns_definitions_sorted_by_name(self, repository, stubber):
         stubber.add_response(
             "list_objects_v2",
@@ -169,6 +175,7 @@ class TestList:
 
         assert [definition.name for definition in result] == ["add_one", "double"]
 
+    @pytest.mark.test_id("UT-346")
     def test_returns_empty_list_when_no_contents(self, repository, stubber):
         stubber.add_response(
             "list_objects_v2",

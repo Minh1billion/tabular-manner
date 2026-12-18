@@ -74,17 +74,20 @@ def _build(key, field_name, value):
     return cls(sandbox=Sandbox(), **params)
 
 
+@pytest.mark.test_id("UT-429")
 @pytest.mark.parametrize(("key", "field_name", "spec"), list(_cases()))
 def test_required_param_rejects_empty_value(key, field_name, spec):
     with pytest.raises(ValueError, match=f"'{field_name}'"):
         _build(key, field_name, _empty_value(spec))
 
 
+@pytest.mark.test_id("UT-430")
 @pytest.mark.parametrize(("key", "field_name", "spec"), list(_cases()))
 def test_required_param_accepts_valid_value(key, field_name, spec):
     _build(key, field_name, _valid_value(field_name, spec))
 
 
+@pytest.mark.test_id("UT-431")
 @pytest.mark.parametrize(
     ("key", "field_name"),
     [
@@ -99,17 +102,20 @@ def test_required_list_rejects_blank_entries(key, field_name):
         _build(key, field_name, ["a", " "])
 
 
+@pytest.mark.test_id("UT-432")
 @pytest.mark.parametrize("value", ["  ", "\t"])
 def test_required_text_rejects_whitespace_only(value):
     with pytest.raises(ValueError, match="'path' must not be empty"):
         REGISTRY.get("fetch_csv")(path=value)
 
 
+@pytest.mark.test_id("UT-433")
 def test_sort_rejects_empty_by():
     with pytest.raises(ValueError, match="'by' must not be empty"):
         Sort(by=[])
 
 
+@pytest.mark.test_id("UT-434")
 def test_str_replace_still_accepts_whitespace_pattern():
     node = StrReplace(columns=["a"], pattern=" ", value="_")
 
@@ -118,6 +124,7 @@ def test_str_replace_still_accepts_whitespace_pattern():
     assert result.handle.collect()["a"].to_list() == ["x_y"]
 
 
+@pytest.mark.test_id("UT-435")
 @pytest.mark.parametrize(
     ("node", "field_name"),
     [
@@ -132,6 +139,7 @@ def test_optional_empty_list_means_unset(node, field_name):
     assert getattr(node(), field_name) is None
 
 
+@pytest.mark.test_id("UT-436")
 def test_drop_nulls_empty_list_behaves_like_omitted():
     frame = pl.LazyFrame({"a": [1, None, 3], "b": [1, 2, None]})
 
@@ -141,6 +149,7 @@ def test_drop_nulls_empty_list_behaves_like_omitted():
     assert empty.handle.collect().equals(omitted.handle.collect())
 
 
+@pytest.mark.test_id("UT-437")
 def test_unpivot_empty_on_uses_every_other_column():
     frame = pl.LazyFrame({"id": [1, 2], "x": [3, 4], "y": [5, 6]})
 
@@ -149,23 +158,27 @@ def test_unpivot_empty_on_uses_every_other_column():
     assert result.handle.collect().height == 4
 
 
+@pytest.mark.test_id("UT-438")
 def test_optional_list_rejects_blank_entries():
     with pytest.raises(ValueError, match="'subset' must not contain blank entries"):
         DropDuplicates(subset=[""])
 
 
+@pytest.mark.test_id("UT-439")
 @pytest.mark.parametrize("mapping", [{"a": ""}, {"a": "  "}, {"": "b"}])
 def test_rename_rejects_blank_names(mapping):
     with pytest.raises(ValueError, match="'mapping' names must not be blank"):
         Rename(mapping=mapping)
 
 
+@pytest.mark.test_id("UT-440")
 @pytest.mark.parametrize("index_name", ["", "  "])
 def test_add_row_index_rejects_blank_name(index_name):
     with pytest.raises(ValueError, match="'index_name' must not be empty"):
         AddRowIndex(index_name=index_name)
 
 
+@pytest.mark.test_id("UT-441")
 @pytest.mark.parametrize(
     ("node_type", "params", "message"),
     [

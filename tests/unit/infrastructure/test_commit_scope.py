@@ -7,6 +7,7 @@ from tabular_manner.engine.infrastructure.commit_scope import CommitScope, activ
 
 
 class TestCommitScope:
+    @pytest.mark.test_id("UT-391")
     def test_commit_runs_finalizers_in_order(self):
         scope = CommitScope()
         order = []
@@ -17,6 +18,7 @@ class TestCommitScope:
 
         assert order == ["a", "b"]
 
+    @pytest.mark.test_id("UT-392")
     def test_abort_runs_aborters_in_reverse_and_skips_finalizers(self):
         scope = CommitScope()
         order = []
@@ -27,6 +29,7 @@ class TestCommitScope:
 
         assert order == ["abort-b", "abort-a"]
 
+    @pytest.mark.test_id("UT-393")
     def test_failed_finalizer_aborts_itself_and_remaining(self):
         scope = CommitScope()
         order = []
@@ -43,6 +46,7 @@ class TestCommitScope:
 
         assert order == ["a", "abort-c", "abort-boom"]
 
+    @pytest.mark.test_id("UT-394")
     def test_abort_swallows_aborter_errors(self):
         scope = CommitScope()
         called = []
@@ -57,6 +61,7 @@ class TestCommitScope:
 
         assert called == [True]
 
+    @pytest.mark.test_id("UT-395")
     def test_activate_sets_and_resets_current_scope(self):
         scope = CommitScope()
         assert current_scope() is None
@@ -66,6 +71,7 @@ class TestCommitScope:
 
 
 class TestAtomicPathWithScope:
+    @pytest.mark.test_id("UT-396")
     def test_write_is_invisible_until_commit(self, tmp_path):
         target = tmp_path / "out.txt"
         scope = CommitScope()
@@ -79,6 +85,7 @@ class TestAtomicPathWithScope:
         scope.commit()
         assert target.read_text() == "x"
 
+    @pytest.mark.test_id("UT-397")
     def test_abort_removes_staged_file(self, tmp_path):
         target = tmp_path / "out.txt"
         scope = CommitScope()
@@ -93,6 +100,7 @@ class TestAtomicPathWithScope:
         assert not target.exists()
         assert os.listdir(tmp_path) == []
 
+    @pytest.mark.test_id("UT-398")
     def test_error_inside_block_leaves_nothing_behind(self, tmp_path):
         target = tmp_path / "out.txt"
         scope = CommitScope()
@@ -107,6 +115,7 @@ class TestAtomicPathWithScope:
         scope.commit()
         assert os.listdir(tmp_path) == []
 
+    @pytest.mark.test_id("UT-399")
     def test_without_scope_replaces_immediately(self, tmp_path):
         target = tmp_path / "out.txt"
 
