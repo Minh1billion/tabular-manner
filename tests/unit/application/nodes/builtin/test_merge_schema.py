@@ -72,13 +72,12 @@ class TestLog:
         assert result.get("a") == pl.Float64
 
     @pytest.mark.test_id("UT-125")
-    def test_non_numeric_column_does_not_raise_at_schema_level(self):
+    def test_non_numeric_column_is_rejected_at_schema_level(self):
         node = Log(name="log", columns=["a"])
         schema = Schema({"a": pl.String})
 
-        result = node.infer_schema(schema)
-
-        assert result.get("a") == pl.Float64
+        with pytest.raises(ValueError, match="requires numeric columns"):
+            node.infer_schema(schema)
 
 
 class TestGroupBy:
