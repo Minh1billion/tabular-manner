@@ -5,6 +5,7 @@ import tabular_manner.engine.application.nodes.builtin  # noqa: F401  (registers
 from tabular_manner.engine.application.nodes.registry import NodeRegistry
 from tabular_manner.engine.domain.models.schema import Schema
 
+
 def _node(node_type, **params):
     return NodeRegistry._builtin_registry[node_type](name=node_type, **params)
 
